@@ -104,7 +104,14 @@ export default function Contest() {
           <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}><Input /></Form.Item>
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item name="category" label="分类" style={{ width: 160 }}>
-              <Select options={['web', 'pwn', 'crypto', 'misc', 'reverse'].map((v) => ({ value: v, label: v }))} />
+              <Select options={[
+                { value: 'web', label: 'Web' },
+                { value: 'pwn', label: 'Pwn' },
+                { value: 'reverse', label: 'Reverse' },
+                { value: 'crypto', label: 'Crypto' },
+                { value: 'misc', label: 'Misc' },
+                { value: 'forensics', label: '流量分析' },
+              ]} />
             </Form.Item>
             <Form.Item name="difficulty" label="难度" style={{ width: 160 }}>
               <Select options={['easy', 'medium', 'hard', 'insane'].map((v) => ({ value: v, label: v }))} />

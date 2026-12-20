@@ -53,6 +53,9 @@ def _contest_view(db, c: Competition, user_id: int) -> dict:
     return {
         'id': c.id, 'title': c.title, 'status': c.status,
         'start_at': c.start_at, 'end_at': c.end_at,
+        'is_dark_mode': c.is_dark_mode,
+        'timeout_minutes': c.timeout_minutes,
+        'timeout_rate': c.timeout_rate,
         'can_manage': has_competition_permission(db, c.id, user_id),
         'registered': team is not None,
         'participant_status': team.status if team else None,

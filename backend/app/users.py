@@ -25,7 +25,7 @@ router = APIRouter(prefix='/api/users', tags=['users'])
 
 
 def _public(u: User) -> dict:
-    return {'id': u.id, 'username': u.username, 'status': u.status, 'created_at': u.created_at}
+    return {'id': u.id, 'username': u.username, 'status': u.status, 'expires_at': u.expires_at, 'created_at': u.created_at}
 
 
 @router.get('')

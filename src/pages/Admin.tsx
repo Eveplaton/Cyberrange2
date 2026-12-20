@@ -4,7 +4,7 @@ import dayjs from 'dayjs'
 import { api } from '../api'
 import { hasPerm, useAuth } from '../auth-context'
 
-interface UserRow { id: number; username: string; status: string; created_at: number }
+interface UserRow { id: number; username: string; status: string; expires_at: number | null; created_at: number }
 interface RoleRow { id: number; code: string; name: string; permission_ids: number[] }
 interface PermissionRow { id: number; code: string; name: string }
 interface AuditRow {
@@ -24,7 +24,9 @@ export default function Admin() {
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null)
   const [roleTarget, setRoleTarget] = useState<UserRow | null>(null)
   const [roleModal, setRoleModal] = useState(false)
+  const [importModal, setImportModal] = useState(false)
   const [userForm] = Form.useForm()
+  const [importForm] = Form.useForm()
   const [resetForm] = Form.useForm()
   const [roleForm] = Form.useForm()
   const [roleCreateForm] = Form.useForm()
@@ -40,6 +42,24 @@ export default function Admin() {
     const r = await api('/api/users', { method: 'POST', body: JSON.stringify(values) })
     if (r.code === 1001) message.warning('用户名已存在')
     else { message.success('创建成功'); setUserModal(false); userForm.resetFields(); loadUsers() }
+  }
+
+  const doImport = async (values: { text: string }) => {
+    const users = values.text.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
+      const [username, password] = line.split(/[,，\t]/).map((s) => s.trim())
+      return { username: username || '', password: password || '' }
+    })
+    const r = await api<{ success_count: number; failed: { username: string; reason: string }[] }>(
+      '/api/users/import', { method: 'POST', body: JSON.stringify({ users }) })
+    if (r.data.failed.length) {
+      Modal.warning({
+        title: `成功 ${r.data.success_count} 个，失败 ${r.data.failed.length} 个`,
+        content: r.data.failed.map((f) => `${f.username || '(空)'}：${f.reason}`).join('；'),
+      })
+    } else {
+      message.success(`导入成功 ${r.data.success_count} 个`)
+    }
+    setImportModal(false); importForm.resetFields(); loadUsers()
   }
 
   const setStatus = async (row: UserRow, status: string) => {
@@ -99,13 +119,19 @@ export default function Admin() {
                     <Input placeholder="按用户名搜索" value={q} onChange={(e) => setQ(e.target.value)} onPressEnter={loadUsers} />
                     <Button onClick={loadUsers}>搜索</Button>
                   </Space.Compact>
-                  {hasPerm(user, 'user:manage') && <Button type="primary" onClick={() => setUserModal(true)}>新建用户</Button>}
+                  {hasPerm(user, 'user:manage') && (
+                    <Space>
+                      <Button type="primary" onClick={() => setUserModal(true)}>新建用户</Button>
+                      <Button onClick={() => setImportModal(true)}>批量导入</Button>
+                    </Space>
+                  )}
                 </Space>
                 <Table rowKey="id" size="middle" dataSource={users} pagination={{ pageSize: 10 }}
                   columns={[
                     { title: 'ID', dataIndex: 'id', width: 60 },
                     { title: '用户名', dataIndex: 'username' },
                     { title: '状态', dataIndex: 'status', render: (s) => (s === 'active' ? <Tag color="green">正常</Tag> : <Tag color="red">停用</Tag>) },
+                    { title: '有效期', dataIndex: 'expires_at', render: (t) => (t ? dayjs(t * 1000).format('YYYY-MM-DD') : '永久') },
                     { title: '创建时间', dataIndex: 'created_at', render: (t) => dayjs(t * 1000).format('YYYY-MM-DD HH:mm') },
                     {
                       title: '操作', render: (_, row) => (
@@ -201,6 +227,15 @@ export default function Admin() {
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}><Input placeholder="如 账号管理员" /></Form.Item>
           <Form.Item name="permission_ids" label="权限">
             <Select mode="multiple" options={permOptions} placeholder="勾选权限" optionFilterProp="label" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal open={importModal} title="批量导入用户" onCancel={() => setImportModal(false)} onOk={() => importForm.submit()} okText="导入" width={560}>
+        <Form form={importForm} layout="vertical" onFinish={doImport}>
+          <Form.Item name="text" label="账号列表" rules={[{ required: true, message: '请输入账号' }]}
+            extra="每行一个账号，格式「用户名,密码」，用逗号/顿号/制表符分隔">
+            <Input.TextArea rows={8} placeholder={'alice,pass12345\nbob,pass12345'} />
           </Form.Item>
         </Form>
       </Modal>

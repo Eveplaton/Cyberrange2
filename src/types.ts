@@ -4,6 +4,9 @@ export interface ContestItem {
   status: string
   start_at: number | null
   end_at: number | null
+  is_dark_mode: number
+  timeout_minutes: number
+  timeout_rate: number
   can_manage: boolean
   registered: boolean
   participant_status: string | null
@@ -66,7 +69,7 @@ export interface InstanceInfo {
 }
 
 export const CATEGORY_COLOR: Record<string, string> = {
-  web: 'blue', pwn: 'red', crypto: 'green', misc: 'purple', reverse: 'orange',
+  web: 'blue', pwn: 'red', crypto: 'green', misc: 'purple', reverse: 'orange', forensics: 'cyan',
 }
 export const DIFFICULTY_COLOR: Record<string, string> = {
   easy: 'green', medium: 'orange', hard: 'red', insane: 'magenta',

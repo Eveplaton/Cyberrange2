@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card, Empty, Tabs, Typography } from 'antd'
 import { api } from '../api'
 import type { ContestItem } from '../types'
-import ParticipantManager from '../components/ParticipantManager'
+import ContestAdmin from '../components/ContestAdmin'
 
 export default function ContestManage() {
   const [contests, setContests] = useState<ContestItem[]>([])
@@ -17,7 +17,7 @@ export default function ContestManage() {
       {contests.length === 0 ? (
         <Card><Empty description="暂无有管理权限的赛事" /></Card>
       ) : (
-        <Tabs items={contests.map((c) => ({ key: String(c.id), label: c.title, children: <ParticipantManager contestId={c.id} /> }))} />
+        <Tabs items={contests.map((c) => ({ key: String(c.id), label: c.title, children: <ContestAdmin contest={c} /> }))} />
       )}
     </div>
   )
