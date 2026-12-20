@@ -8,7 +8,9 @@ from app.deps import current_user
 from app.models import (
     AuditLog,
     Instance,
+    Permission,
     Role,
+    RolePermission,
     Submission,
     TeamInvite,
     TeamMember,
@@ -140,17 +142,38 @@ def assign_roles(user_id: int, body: AssignRoles, request: Request, user: User =
         if target.username == 'admin' and admin_role is not None and admin_role.id not in body.role_ids:
             raise HTTPException(409, '不能移除内置管理员的角色')
 
-        before = [r for (r,) in db.execute(
-            select(UserRole.role_id).where(UserRole.user_id == user_id, UserRole.competition_id == 0)).all()]
-        db.execute(delete(UserRole).where(UserRole.user_id == user_id, UserRole.competition_id == 0))
+        # 写入前校验：角色必须存在；带本场管理权限的角色不能分配给已报名该场的选手
         for role_id in body.role_ids:
             if db.get(Role, role_id) is None:
                 raise HTTPException(400, '角色不存在')
-            db.add(UserRole(user_id=user_id, role_id=role_id, competition_id=0,
-                            granted_by=user.id, granted_at=utcnow()))
-        write_audit(db, actor_id=user.id, action='user.assign_roles', result='success',
-                    target=f'user:{user_id}', before={'role_ids': before}, after={'role_ids': body.role_ids})
-        db.commit()
+        joined = set(db.scalars(select(TeamMember.competition_id).where(TeamMember.user_id == user_id)).all())
+        if body.role_ids and joined:
+            codes = set(db.scalars(
+                select(Permission.code)
+                .join(RolePermission, RolePermission.permission_id == Permission.id)
+                .where(RolePermission.role_id.in_(body.role_ids))).all())
+            for code in codes:
+                if code.startswith('competition:manage:'):
+                    try:
+                        cid = int(code.rsplit(':', 1)[-1])
+                    except ValueError:
+                        continue
+                    if cid in joined:
+                        raise HTTPException(409, '该用户已报名本场比赛，不能分配本场管理角色')
+
+        before = [r for (r,) in db.execute(
+            select(UserRole.role_id).where(UserRole.user_id == user_id, UserRole.competition_id == 0)).all()]
+        try:
+            db.execute(delete(UserRole).where(UserRole.user_id == user_id, UserRole.competition_id == 0))
+            for role_id in body.role_ids:
+                db.add(UserRole(user_id=user_id, role_id=role_id, competition_id=0,
+                                granted_by=user.id, granted_at=utcnow()))
+            write_audit(db, actor_id=user.id, action='user.assign_roles', result='success',
+                        target=f'user:{user_id}', before={'role_ids': before}, after={'role_ids': body.role_ids})
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
         return {'code': 0, 'message': '已更新角色', 'data': None}
 
 
