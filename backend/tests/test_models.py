@@ -53,7 +53,7 @@ def test_rbac_tables_columns():
 
 
 def test_competition_and_team_columns():
-    assert {'id', 'title', 'start_at', 'end_at', 'status', 'is_dark_mode', 'timeout_minutes', 'timeout_rate'} <= _cols(Competition)
+    assert {'id', 'title', 'start_at', 'end_at', 'status', 'is_dark_mode', 'dark_mode_ledger_id', 'timeout_minutes', 'timeout_rate'} <= _cols(Competition)
     assert {'id', 'competition_id', 'rank_start', 'rank_end', 'bonus_type', 'bonus_value'} <= _cols(BloodRule)
     assert {'id', 'competition_id', 'name', 'status'} <= _cols(Team)
     assert {'team_id', 'user_id', 'member_role', 'joined_at'} <= _cols(TeamMember)

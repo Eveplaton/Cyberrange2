@@ -20,6 +20,7 @@ from app.models import (
     Team,
     TeamMember,
     User,
+    utcnow,
 )
 from app.rbac import has_competition_permission, require_competition_permission
 from app.schemas import ChallengeCreate, ChallengeUpdate, SubmitFlag
@@ -262,6 +263,10 @@ def submit_flag(contest_id: int, challenge_id: int, body: SubmitFlag, request: R
 
         rank = solve_count(db, challenge_id) + 1
         base = current_score(c, rank - 1)
+        # 超时扣分：开赛超过 timeout_minutes 分钟后，得分按 timeout_rate 折算（不低于低分下限）
+        if contest.timeout_minutes and contest.timeout_minutes > 0 and contest.start_at:
+            if (utcnow() - contest.start_at) > contest.timeout_minutes * 60:
+                base = max(round(base * contest.timeout_rate, 2), round(c.initial_score * c.low_rate, 2))
         bonus, btype = blood_bonus(db, contest_id, rank, base)
         db.add(ScoreLedger(competition_id=contest_id, team_id=team.id, challenge_id=challenge_id,
                            submission_id=sub.id, score_type='solve', points=base, blood_rank=rank,

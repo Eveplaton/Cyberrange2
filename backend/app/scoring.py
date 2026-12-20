@@ -54,20 +54,24 @@ def _challenge_solved_team_ids(db, challenge_id: int) -> set[int]:
     return set(rows)
 
 
-def scoreboard(db, contest_id: int) -> list[dict]:
+def scoreboard(db, contest_id: int, frozen_ledger_id: int | None = None) -> list[dict]:
     totals = {}
-    for team_id, total, last in db.execute(
+    totals_stmt = (
         select(ScoreLedger.team_id, func.sum(ScoreLedger.points), func.max(ScoreLedger.created_at))
         .where(ScoreLedger.competition_id == contest_id)
-        .group_by(ScoreLedger.team_id)
-    ).all():
-        totals[team_id] = (total, last)
-    solved = {}
-    for team_id, cnt in db.execute(
+    )
+    solved_stmt = (
         select(ScoreLedger.team_id, func.count(func.distinct(ScoreLedger.challenge_id)))
         .where(ScoreLedger.competition_id == contest_id, ScoreLedger.score_type == 'solve')
-        .group_by(ScoreLedger.team_id)
-    ).all():
+    )
+    if frozen_ledger_id is not None:
+        # 榜单冻结：只统计冻结边界（score_ledger.id）之前的积分
+        totals_stmt = totals_stmt.where(ScoreLedger.id <= frozen_ledger_id)
+        solved_stmt = solved_stmt.where(ScoreLedger.id <= frozen_ledger_id)
+    for team_id, total, last in db.execute(totals_stmt.group_by(ScoreLedger.team_id)).all():
+        totals[team_id] = (total, last)
+    solved = {}
+    for team_id, cnt in db.execute(solved_stmt.group_by(ScoreLedger.team_id)).all():
         solved[team_id] = cnt
     rows = []
     for t in db.scalars(select(Team).where(Team.competition_id == contest_id)).all():
@@ -90,7 +94,8 @@ def get_scoreboard(contest_id: int, request: Request, user: User = Depends(curre
         contest = db.get(Competition, contest_id)
         if contest is None:
             raise HTTPException(404, '比赛不存在')
+        frozen_id = contest.dark_mode_ledger_id if contest.is_dark_mode else None
         return {'code': 0, 'message': '获取成功', 'data': {
             'dark': bool(contest.is_dark_mode),
-            'list': scoreboard(db, contest_id),
+            'list': scoreboard(db, contest_id, frozen_id),
         }}

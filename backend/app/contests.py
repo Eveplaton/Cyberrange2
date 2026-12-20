@@ -3,7 +3,7 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from app.audit import write as write_audit
 from app.deps import current_user
@@ -120,9 +120,11 @@ def update_contest(contest_id: int, body: ContestUpdate, request: Request, user:
                 c.paused_start = utcnow()
             elif new_status == 'running' and c.status == 'paused':
                 c.paused_end = utcnow()
-        # 冻结副作用：首次冻结记 dark_mode_time
+        # 冻结副作用：首次冻结记 dark_mode_time 与冻结边界（score_ledger.id）
         if 'is_dark_mode' in fields and fields['is_dark_mode'] and not c.is_dark_mode:
             c.dark_mode_time = utcnow()
+            c.dark_mode_ledger_id = db.scalar(
+                select(func.max(ScoreLedger.id)).where(ScoreLedger.competition_id == contest_id)) or 0
         before = {'status': c.status, 'is_dark_mode': c.is_dark_mode}
         for key, value in fields.items():
             setattr(c, key, value)

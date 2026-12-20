@@ -71,3 +71,45 @@ def test_scoreboard_ranking(full_app):
     assert sb[0]['team_name'] == 'A队'
     assert sb[0]['solved_count'] >= 1
     assert sb[0]['total_score'] > 0
+
+
+def test_scoreboard_freeze(full_app):
+    app = full_app
+    admin = _login(app, 'admin', 'admin12345')
+    cid = _contest(admin.get('/api/contests').json()['data'], '校赛')['id']
+
+    def a_score():
+        lst = admin.get(f'/api/contests/{cid}/scoreboard').json()['data']['list']
+        return next(r for r in lst if r['team_name'] == 'A队')['total_score']
+
+    before = a_score()
+    assert admin.patch(f'/api/contests/{cid}', json={'is_dark_mode': 1}).status_code == 200
+
+    # 冻结期间 A 队再解一题
+    pa = _login(app, 'player_A', 'player123')
+    chs = pa.get(f'/api/contests/{cid}/challenges').json()['data']
+    crypto = next(c for c in chs if c['title'] == '古典密码')
+    assert pa.post(f'/api/contests/{cid}/challenges/{crypto["id"]}/submit', json={'flag': 'flag{crypto_easy}'}).json()['data']['verdict'] == 'correct'
+
+    # 冻结中榜单分数不变
+    assert a_score() == before
+    # 解冻后恢复实时
+    assert admin.patch(f'/api/contests/{cid}', json={'is_dark_mode': 0}).status_code == 200
+    assert a_score() > before
+
+
+def test_timeout_penalty(full_app):
+    app = full_app
+    admin = _login(app, 'admin', 'admin12345')
+    cid = _contest(admin.get('/api/contests').json()['data'], '校赛')['id']
+    # 开赛 30 分钟后提交得分减半
+    admin.patch(f'/api/contests/{cid}', json={'timeout_minutes': 30, 'timeout_rate': 0.5})
+
+    pa = _login(app, 'player_A', 'player123')
+    chs = pa.get(f'/api/contests/{cid}/challenges').json()['data']
+    crypto = next(c for c in chs if c['title'] == '古典密码')
+    r = pa.post(f'/api/contests/{cid}/challenges/{crypto["id"]}/submit', json={'flag': 'flag{crypto_easy}'})
+    d = r.json()['data']
+    assert d['verdict'] == 'correct'
+    # 校赛已开赛约 1 小时（seed），> 30 分钟 → 800 分减半 = 400
+    assert d['points'] == 400.0
