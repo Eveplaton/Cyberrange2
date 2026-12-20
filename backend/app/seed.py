@@ -148,9 +148,9 @@ def seed() -> None:
             db.add(team_b)
             db.flush()
         if db.get(TeamMember, (team_a.id, player_a.id)) is None:
-            db.add(TeamMember(team_id=team_a.id, user_id=player_a.id, member_role='captain', joined_at=now))
+            db.add(TeamMember(team_id=team_a.id, user_id=player_a.id, competition_id=xiaosai.id, member_role='captain', joined_at=now))
         if db.get(TeamMember, (team_b.id, player_b.id)) is None:
-            db.add(TeamMember(team_id=team_b.id, user_id=player_b.id, member_role='captain', joined_at=now))
+            db.add(TeamMember(team_id=team_b.id, user_id=player_b.id, competition_id=xiaosai.id, member_role='captain', joined_at=now))
 
         # 血奖规则
         if not db.scalar(select(BloodRule).where(BloodRule.competition_id == xiaosai.id)):

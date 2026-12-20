@@ -28,6 +28,12 @@ def _migrate(engine) -> None:
     with engine.begin() as conn:
         if 'users' in tables and 'expires_at' not in {c['name'] for c in insp.get_columns('users')}:
             conn.execute(text('ALTER TABLE users ADD COLUMN expires_at INTEGER'))
+        if 'team_members' in tables:
+            existing = {c['name'] for c in insp.get_columns('team_members')}
+            if 'competition_id' not in existing:
+                conn.execute(text('ALTER TABLE team_members ADD COLUMN competition_id INTEGER'))
+                conn.execute(text('UPDATE team_members SET competition_id = (SELECT competition_id FROM teams WHERE teams.id = team_members.team_id)'))
+            conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS uk_team_members_comp_user ON team_members (competition_id, user_id)'))
         if 'competitions' in tables:
             existing = {c['name'] for c in insp.get_columns('competitions')}
             if 'team_mode' not in existing:

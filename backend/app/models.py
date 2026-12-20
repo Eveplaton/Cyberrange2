@@ -115,8 +115,10 @@ class Team(Base):
 
 class TeamMember(Base):
     __tablename__ = 'team_members'
+    __table_args__ = (UniqueConstraint('competition_id', 'user_id'),)
     team_id: Mapped[int] = mapped_column(ForeignKey('teams.id'), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
+    competition_id: Mapped[int] = mapped_column(Integer)  # 扩展字段：冗余比赛编号，保证同场只报名一次
     member_role: Mapped[str] = mapped_column(String(16), default='captain')  # captain | member
     joined_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
 

@@ -132,3 +132,24 @@ def test_captain_leave_dissolves_multi_team(full_app):
     # 队员也被解散（不再报名）
     assert mem.get(f'/api/contests/{cid}/participation').json()['data']['registered'] is False
     assert cap.get(f'/api/contests/{cid}/participation').json()['data']['registered'] is False
+
+
+def test_unique_team_member_per_competition(full_app):
+    """同一用户在同一场比赛只能出现一次（数据库唯一约束兜底）。"""
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+    from app.db import SessionLocal
+    from app.models import Competition, TeamMember, User
+
+    with SessionLocal() as db:
+        xiaosai = db.scalar(select(Competition).where(Competition.title == '校赛'))
+        team_a = db.scalar(select(Team).where(Team.competition_id == xiaosai.id, Team.name == 'A队'))
+        team_b = db.scalar(select(Team).where(Team.competition_id == xiaosai.id, Team.name == 'B队'))
+        player_a = db.scalar(select(User).where(User.username == 'player_A'))
+        assert team_a is not None and team_b is not None
+        # player_A 已在 A 队；再往同场的 B 队插一条 → 应触发「同场唯一」约束
+        db.add(TeamMember(team_id=team_b.id, user_id=player_a.id,
+                          competition_id=xiaosai.id, member_role='member'))
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()

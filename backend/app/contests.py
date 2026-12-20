@@ -203,7 +203,7 @@ def register_contest(contest_id: int, request: Request, user: User = Depends(cur
         team = Team(competition_id=contest_id, name=user.username, status='active')
         db.add(team)
         db.flush()
-        db.add(TeamMember(team_id=team.id, user_id=user.id, member_role='captain', joined_at=utcnow()))
+        db.add(TeamMember(team_id=team.id, user_id=user.id, competition_id=contest_id, member_role='captain', joined_at=utcnow()))
         write_audit(db, actor_id=user.id, action='contest.register', result='success',
                     target=f'competition:{contest_id}', after={'team_id': team.id})
         db.commit()
@@ -289,7 +289,7 @@ def join_by_code(contest_id: int, body: JoinByCode, request: Request, user: User
             raise HTTPException(409, '本场赛事的管理人员不能参赛')
         if _team_of_user(db, contest_id, user.id) is not None:
             raise HTTPException(409, '你已在本场赛事中有队伍')
-        db.add(TeamMember(team_id=team.id, user_id=user.id, member_role='member', joined_at=utcnow()))
+        db.add(TeamMember(team_id=team.id, user_id=user.id, competition_id=contest_id, member_role='member', joined_at=utcnow()))
         invite.used_by = user.id
         invite.used_at = utcnow()
         write_audit(db, actor_id=user.id, action='team.join', result='success',
@@ -357,7 +357,7 @@ def add_participant(contest_id: int, body: ParticipantAdd, request: Request, use
         team = Team(competition_id=contest_id, name=target.username, status='active')
         db.add(team)
         db.flush()
-        db.add(TeamMember(team_id=team.id, user_id=target.id, member_role='captain', joined_at=utcnow()))
+        db.add(TeamMember(team_id=team.id, user_id=target.id, competition_id=contest_id, member_role='captain', joined_at=utcnow()))
         write_audit(db, actor_id=user.id, action='contest.participants.add', result='success',
                     target=f'competition:{contest_id}', after={'username': target.username})
         db.commit()
