@@ -91,3 +91,44 @@ def test_cross_team_403_and_audit(full_app):
     with SessionLocal() as db:
         denied = db.query(AuditLog).filter(AuditLog.result_code == 'denied').count()
         assert denied >= 2
+
+
+def test_leave_member_then_captain_solo(full_app):
+    app = full_app
+    TestClient(app).post('/api/auth/register', json={'username': 'capL', 'password': 'pass12345'})
+    TestClient(app).post('/api/auth/register', json={'username': 'memL', 'password': 'pass12345'})
+    cap = _login(app, 'capL', 'pass12345')
+    cid = _contest(cap.get('/api/contests').json()['data'], '校赛')['id']
+    cap.post(f'/api/contests/{cid}/register')
+    team = cap.post(f'/api/contests/{cid}/teams', json={'name': '退队测试队'}).json()['data']
+    code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['code']
+    mem = _login(app, 'memL', 'pass12345')
+    assert mem.post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200
+
+    # 普通队员可直接退出
+    assert mem.post(f'/api/contests/{cid}/teams/{team["id"]}/leave').status_code == 200
+    assert mem.get(f'/api/contests/{cid}/participation').json()['data']['registered'] is False
+
+    # 队长此时为单人队，退出即解散
+    assert cap.post(f'/api/contests/{cid}/teams/{team["id"]}/leave').status_code == 200
+    assert cap.get(f'/api/contests/{cid}/participation').json()['data']['registered'] is False
+
+
+def test_captain_leave_dissolves_multi_team(full_app):
+    app = full_app
+    TestClient(app).post('/api/auth/register', json={'username': 'capD', 'password': 'pass12345'})
+    TestClient(app).post('/api/auth/register', json={'username': 'memD', 'password': 'pass12345'})
+    cap = _login(app, 'capD', 'pass12345')
+    cid = _contest(cap.get('/api/contests').json()['data'], '校赛')['id']
+    cap.post(f'/api/contests/{cid}/register')
+    team = cap.post(f'/api/contests/{cid}/teams', json={'name': '解散测试队'}).json()['data']
+    code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['code']
+    mem = _login(app, 'memD', 'pass12345')
+    assert mem.post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200
+
+    r = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/leave')
+    assert r.status_code == 200
+    assert r.json()['data']['dissolved'] is True
+    # 队员也被解散（不再报名）
+    assert mem.get(f'/api/contests/{cid}/participation').json()['data']['registered'] is False
+    assert cap.get(f'/api/contests/{cid}/participation').json()['data']['registered'] is False

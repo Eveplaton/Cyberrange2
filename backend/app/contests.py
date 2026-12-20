@@ -307,8 +307,15 @@ def leave_team(contest_id: int, team_id: int, request: Request, user: User = Dep
             raise HTTPException(404, '你不在该队伍中')
         members = db.scalars(select(TeamMember).where(TeamMember.team_id == team_id)).all()
         if member.member_role == 'captain' and len(members) > 1:
-            raise HTTPException(409, '队长请先移交或解散队伍')
+            # 队长退出 = 解散整个队伍
+            db.execute(delete(TeamMember).where(TeamMember.team_id == team_id))
+            db.execute(delete(TeamInvite).where(TeamInvite.team_id == team_id))
+            db.delete(team)
+            write_audit(db, actor_id=user.id, action='team.dissolve', result='success', target=f'team:{team_id}')
+            db.commit()
+            return {'code': 0, 'message': '已解散队伍', 'data': {'dissolved': True}}
         if len(members) == 1:
+            db.execute(delete(TeamInvite).where(TeamInvite.team_id == team_id))
             db.delete(member)
             db.delete(team)
         else:

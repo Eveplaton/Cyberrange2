@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { App as AntApp, Button, Card, Input, Space, Table, Tag, Typography } from 'antd'
+import { App as AntApp, Button, Card, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { api } from '../api'
 import { useAuth } from '../auth-context'
@@ -57,8 +57,8 @@ export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: {
 
   const leave = async () => {
     if (!team) return
-    await api(`/api/contests/${contestId}/teams/${team.id}/leave`, { method: 'POST' })
-    message.success('已退出队伍')
+    const r = await api<{ dissolved?: boolean }>(`/api/contests/${contestId}/teams/${team.id}/leave`, { method: 'POST' })
+    message.success(r.data?.dissolved ? '已解散队伍' : '已退出队伍')
     load(); onChanged?.()
   }
 
@@ -119,7 +119,14 @@ export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: {
             </Space>
           </>
         )}
-        <Button danger size="small" onClick={leave}>退出队伍</Button>
+        <Popconfirm
+          title={teamMode !== 'solo' && isCaptain && (team?.members.length ?? 0) > 1
+            ? '你是队长，退出将解散整个队伍，确认？'
+            : '确认退出队伍？'}
+          onConfirm={leave}
+        >
+          <Button danger size="small">退出队伍</Button>
+        </Popconfirm>
       </Space>
     </Card>
   )
