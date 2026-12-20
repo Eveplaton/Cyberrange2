@@ -87,6 +87,17 @@ def reset_password(user_id: int, body: ResetPassword, request: Request, user: Us
         return {'code': 0, 'message': '密码已重置', 'data': None}
 
 
+@router.get('/{user_id}/roles')
+def get_user_roles(user_id: int, request: Request, user: User = Depends(current_user)):
+    with request.app.state.sessions() as db:
+        require_permission(db, user.id, ROLE_MANAGE, action='user.roles.get')
+        if db.get(User, user_id) is None:
+            raise HTTPException(404, '用户不存在')
+        role_ids = [r for (r,) in db.execute(
+            select(UserRole.role_id).where(UserRole.user_id == user_id, UserRole.competition_id == 0)).all()]
+        return {'code': 0, 'message': '获取成功', 'data': {'role_ids': role_ids}}
+
+
 @router.put('/{user_id}/roles')
 def assign_roles(user_id: int, body: AssignRoles, request: Request, user: User = Depends(current_user)):
     with request.app.state.sessions() as db:
