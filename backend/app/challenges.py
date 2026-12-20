@@ -12,6 +12,7 @@ from app.deps import current_user
 from app.models import (
     Challenge,
     ChallengeAttachment,
+    CheatLog,
     Competition,
     Instance,
     ScoreLedger,
@@ -228,14 +229,15 @@ def submit_flag(contest_id: int, challenge_id: int, body: SubmitFlag, request: R
         if solved is not None:
             return {'code': 0, 'message': '已解出', 'data': {'verdict': 'already_solved'}}
 
+        verdict = None
+        owner_team = None
         if c.is_dynamic:
-            inst = db.scalar(select(Instance).where(
-                Instance.competition_id == contest_id, Instance.team_id == team.id,
-                Instance.challenge_id == challenge_id, Instance.status == 'running'))
-            if inst is None:
+            from app.instances import check_dynamic_submission
+            verdict, owner_team = check_dynamic_submission(
+                db, contest_id, challenge_id, team.id, body.flag, request.app.state.session_key)
+            if verdict == 'no_instance':
                 return {'code': 0, 'message': '请先启动实例', 'data': {'verdict': 'no_instance'}}
-            expected = decrypt_flag(inst.dynamic_flag, c.id, request.app.state.session_key)
-            correct = body.flag.strip() == expected.strip()
+            correct = (verdict == 'correct')
         else:
             correct = flag_matches(body.flag, c.static_flag, c.flag_check_mode)
 
@@ -244,6 +246,14 @@ def submit_flag(contest_id: int, challenge_id: int, body: SubmitFlag, request: R
                          is_correct=1 if correct else 0)
         db.add(sub)
         db.flush()
+        if verdict == 'cross_team_flag':
+            db.add(CheatLog(competition_id=contest_id, submitter_team_id=team.id, owner_team_id=owner_team,
+                            challenge_id=challenge_id, submission_id=sub.id,
+                            cheat_type='cross_team_flag', action_taken='blocked'))
+            write_audit(db, actor_id=user.id, action='challenge.submit', result='success',
+                        target=f'challenge:{challenge_id}', after={'verdict': 'cross_team_flag', 'blocked': True})
+            db.commit()
+            return {'code': 0, 'message': '答案错误', 'data': {'verdict': 'incorrect', 'blocked': True}}
         if not correct:
             write_audit(db, actor_id=user.id, action='challenge.submit', result='success',
                         target=f'challenge:{challenge_id}', after={'verdict': 'incorrect'})

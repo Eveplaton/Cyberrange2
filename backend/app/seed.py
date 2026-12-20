@@ -15,6 +15,7 @@ from app.models import (
     Challenge,
     ChallengeAttachment,
     ChallengeImage,
+    ChallengeImagePort,
     Competition,
     Instance,
     Role,
@@ -94,6 +95,8 @@ def _ensure_challenge(db, contest, *, title, category, difficulty, score, decay,
             db.flush()
         img.docker_image = 'cyberrange/web-signin:latest'
         img.flag_env_name = flag_env_name or 'FLAG'
+        if not db.scalar(select(ChallengeImagePort).where(ChallengeImagePort.image_id == img.id)):
+            db.add(ChallengeImagePort(image_id=img.id, container_port=80, protocol='tcp'))
     return ch
 
 
