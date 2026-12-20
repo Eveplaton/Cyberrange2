@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Alert, Button, Card, Form, Input, Typography } from 'antd'
+import { Button, Card, Form, Input, Typography } from 'antd'
 import { App as AntApp } from 'antd'
 import { api } from '../api'
 import { useAuth } from '../auth-context'
@@ -43,10 +43,6 @@ export default function Login() {
     <div className="page-wrap" style={{ maxWidth: 420 }}>
       <Card>
         <Title level={4} style={{ textAlign: 'center' }}>{mode === 'login' ? '登录' : '注册账号'}</Title>
-        {mode === 'login' && (
-          <Alert type="info" showIcon style={{ marginBottom: 16 }}
-            message="演示账号：admin / admin12345（管理员）、player_A / player123（A 队）" />
-        )}
         <Form form={form} layout="vertical" onFinish={onFinish}>
           <Form.Item name="username" label="用户名" rules={[{ required: true, message: '请输入用户名' }]}>
             <Input autoFocus placeholder="用户名" />
