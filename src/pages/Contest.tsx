@@ -55,7 +55,7 @@ export default function Contest() {
                     <Descriptions.Item label="结束时间">{contest?.end_at ? dayjs(contest.end_at * 1000).format('YYYY-MM-DD HH:mm') : '—'}</Descriptions.Item>
                   </Descriptions>
                 </Card>
-                <TeamPanel contestId={cid} onChanged={loadContest} />
+                <TeamPanel contestId={cid} teamMode={contest?.team_mode} onChanged={loadContest} />
               </Space>
             ),
           },

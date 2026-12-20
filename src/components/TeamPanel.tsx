@@ -7,7 +7,7 @@ import type { ParticipationInfo, TeamDetail } from '../types'
 
 interface InviteInfo { code: string; expires_at: number }
 
-export default function TeamPanel({ contestId, onChanged }: { contestId: number; onChanged?: () => void }) {
+export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: { contestId: number; teamMode?: string; onChanged?: () => void }) {
   const { message } = AntApp.useApp()
   const { user } = useAuth()
   const [part, setPart] = useState<ParticipationInfo | null>(null)
@@ -68,22 +68,27 @@ export default function TeamPanel({ contestId, onChanged }: { contestId: number;
 
   if (!part.registered) {
     return (
-      <Card title="报名与组队" size="small">
+      <Card title={teamMode === 'solo' ? '报名参赛' : '报名与组队'} size="small">
         <Space direction="vertical" style={{ width: '100%' }}>
           <Button type="primary" block onClick={register}>报名参赛</Button>
-          <Space.Compact style={{ width: '100%' }}>
-            <Input placeholder="使用邀请码加入队伍" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
-            <Button onClick={join}>加入</Button>
-          </Space.Compact>
+          {teamMode === 'solo' ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>本场为单人赛，报名后独立参赛</Typography.Text>
+          ) : (
+            <Space.Compact style={{ width: '100%' }}>
+              <Input placeholder="使用邀请码加入队伍" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
+              <Button onClick={join}>加入</Button>
+            </Space.Compact>
+          )}
         </Space>
       </Card>
     )
   }
 
   return (
-    <Card title={`我的队伍 · ${team?.name ?? ''}`} size="small">
+    <Card title={teamMode === 'solo' ? '我的参赛' : `我的队伍 · ${team?.name ?? ''}`} size="small">
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         {part.status === 'banned' && <Tag color="red">本场已停用</Tag>}
+        {teamMode === 'solo' && <Typography.Text type="secondary" style={{ fontSize: 12 }}>本场为单人赛，无需组队</Typography.Text>}
         <Table
           rowKey="user_id"
           size="small"
@@ -95,7 +100,7 @@ export default function TeamPanel({ contestId, onChanged }: { contestId: number;
           ]}
           locale={{ emptyText: <Typography.Text type="secondary">暂无成员</Typography.Text> }}
         />
-        {isCaptain && (
+        {teamMode !== 'solo' && isCaptain && (
           <>
             <Space.Compact style={{ width: '100%' }}>
               <Input placeholder="新队名" value={teamName} onChange={(e) => setTeamName(e.target.value)} />

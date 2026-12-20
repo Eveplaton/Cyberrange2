@@ -2,6 +2,7 @@ export interface ContestItem {
   id: number
   title: string
   status: string
+  team_mode: string
   start_at: number | null
   end_at: number | null
   is_dark_mode: number

@@ -27,6 +27,7 @@ export default function ContestAdmin({ contest }: { contest: ContestItem }) {
       <Card size="small" title="赛事操作">
         <Space wrap>
           <Tag color={statusColor[c.status]}>{c.status}</Tag>
+          <Tag color={c.team_mode === 'solo' ? 'default' : 'blue'}>{c.team_mode === 'solo' ? '单人赛' : '多人赛'}</Tag>
           {c.status === 'running'
             ? <Button size="small" danger onClick={() => patch({ status: 'paused' })}>暂停比赛</Button>
             : c.status === 'paused'
