@@ -82,3 +82,16 @@ def seeded_app():
     Base.metadata.create_all(engine)
     _seed_rbac_base()
     return create_app()
+
+
+@pytest.fixture()
+def full_app():
+    """空库 + 完整 seed（含赛事/队伍/题目）的 FastAPI 应用。"""
+    from app.db import Base, engine
+    from app.main import create_app
+    from app.seed import seed
+
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    seed()
+    return create_app()
