@@ -21,7 +21,7 @@ def test_create_team_invite_join(full_app):
     TestClient(app).post('/api/auth/register', json={'username': 'cap', 'password': 'pass12345'})
     TestClient(app).post('/api/auth/register', json={'username': 'mem', 'password': 'pass12345'})
     cap = _login(app, 'cap', 'pass12345')
-    xinsheng = _contest(cap.get('/api/contests').json()['data'], '新生赛')
+    xinsheng = _contest(cap.get('/api/contests').json()['data'], '校赛')
     cid = xinsheng['id']
     cap.post(f'/api/contests/{cid}/register')
 
@@ -45,7 +45,7 @@ def test_join_reused_code_409(full_app):
     TestClient(app).post('/api/auth/register', json={'username': 'm1', 'password': 'pass12345'})
     TestClient(app).post('/api/auth/register', json={'username': 'm2', 'password': 'pass12345'})
     cap = _login(app, 'cap2', 'pass12345')
-    xinsheng = _contest(cap.get('/api/contests').json()['data'], '新生赛')
+    xinsheng = _contest(cap.get('/api/contests').json()['data'], '校赛')
     cid = xinsheng['id']
     cap.post(f'/api/contests/{cid}/register')
     tid = cap.post(f'/api/contests/{cid}/teams', json={'name': '复用队'}).json()['data']['id']
@@ -54,6 +54,23 @@ def test_join_reused_code_409(full_app):
     assert _login(app, 'm1', 'pass12345').post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200
     # 码已被 m1 使用，m2 再用 → 409
     assert _login(app, 'm2', 'pass12345').post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 409
+
+
+def test_solo_contest_forbids_team(full_app):
+    app = full_app
+    TestClient(app).post('/api/auth/register', json={'username': 'solo1', 'password': 'pass12345'})
+    s1 = _login(app, 'solo1', 'pass12345')
+    xinsheng = _contest(s1.get('/api/contests').json()['data'], '新生赛')
+    cid = xinsheng['id']
+    assert xinsheng['team_mode'] == 'solo'
+    assert s1.post(f'/api/contests/{cid}/register').status_code == 200
+    # 单人赛不能建队/改名
+    assert s1.post(f'/api/contests/{cid}/teams', json={'name': '组队'}).status_code == 409
+    # 单人赛不能生成邀请码
+    team_id = s1.get(f'/api/contests/{cid}/participation').json()['data']['team_id']
+    assert s1.post(f'/api/contests/{cid}/teams/{team_id}/invites').status_code == 409
+    # 单人赛不能用邀请码加入
+    assert s1.post(f'/api/contests/{cid}/join', json={'code': 'anything'}).status_code == 409
 
 
 def test_cross_team_403_and_audit(full_app):

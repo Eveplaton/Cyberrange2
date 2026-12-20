@@ -52,6 +52,7 @@ def _contest_view(db, c: Competition, user_id: int) -> dict:
     team = _team_of_user(db, c.id, user_id)
     return {
         'id': c.id, 'title': c.title, 'status': c.status,
+        'team_mode': c.team_mode,
         'start_at': c.start_at, 'end_at': c.end_at,
         'is_dark_mode': c.is_dark_mode,
         'timeout_minutes': c.timeout_minutes,
@@ -98,7 +99,8 @@ def contest_detail(contest_id: int, request: Request, user: User = Depends(curre
 def create_contest(body: ContestCreate, request: Request, user: User = Depends(current_user)):
     with request.app.state.sessions() as db:
         require_permission(db, user.id, CONTEST_MANAGE, action='contest.create')
-        c = Competition(title=body.title.strip(), status='draft', start_at=body.start_at, end_at=body.end_at)
+        c = Competition(title=body.title.strip(), status='draft', team_mode=body.team_mode,
+                        start_at=body.start_at, end_at=body.end_at)
         db.add(c)
         db.flush()
         ensure_competition_permission(db, c)
@@ -226,6 +228,8 @@ def create_team(contest_id: int, body: TeamCreate, request: Request, user: User 
         c = db.get(Competition, contest_id)
         if c is None:
             raise HTTPException(404, '比赛不存在')
+        if c.team_mode == 'solo':
+            raise HTTPException(409, '单人赛不支持组队')
         team = _team_of_user(db, contest_id, user.id)
         if team is None:
             raise HTTPException(409, '请先报名本场赛事')
@@ -248,6 +252,9 @@ def create_team(contest_id: int, body: TeamCreate, request: Request, user: User 
 def create_invite(contest_id: int, team_id: int, request: Request, user: User = Depends(current_user)):
     with request.app.state.sessions() as db:
         team = _team_resource_or_403(db, contest_id, team_id, user.id, action='team.invite')
+        c = db.get(Competition, contest_id)
+        if c is not None and c.team_mode == 'solo':
+            raise HTTPException(409, '单人赛不支持组队')
         member = db.get(TeamMember, (team_id, user.id))
         if member is None or member.member_role != 'captain':
             raise HTTPException(403, '只有队长能生成邀请码')
@@ -266,6 +273,8 @@ def join_by_code(contest_id: int, body: JoinByCode, request: Request, user: User
         c = db.get(Competition, contest_id)
         if c is None:
             raise HTTPException(404, '比赛不存在')
+        if c.team_mode == 'solo':
+            raise HTTPException(409, '单人赛不支持组队')
         invite = db.scalar(select(TeamInvite).where(TeamInvite.code == body.code))
         if invite is None:
             raise HTTPException(404, '邀请码无效')

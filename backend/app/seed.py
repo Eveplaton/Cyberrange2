@@ -119,6 +119,7 @@ def seed() -> None:
             db.add(xinsheng)
             db.flush()
         xinsheng.status = 'draft'
+        xinsheng.team_mode = 'solo'
         xinsheng.start_at = now + 86400
         xinsheng.end_at = now + 86400 * 3
 
@@ -128,6 +129,7 @@ def seed() -> None:
             db.add(xiaosai)
             db.flush()
         xiaosai.status = 'running'
+        xiaosai.team_mode = 'team'
         xiaosai.start_at = now - 3600
         xiaosai.end_at = now + 86400 * 7
         db.flush()
