@@ -32,6 +32,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(16), default='active')
     token_version: Mapped[int] = mapped_column(Integer, default=0)  # 扩展字段
+    expires_at: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 扩展字段：账号有效期（Unix 秒）
     created_at: Mapped[int] = mapped_column(Integer, default=utcnow)
 
 
@@ -78,6 +79,8 @@ class Competition(Base):
     paused_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_dark_mode: Mapped[int] = mapped_column(Integer, default=0)
     dark_mode_time: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    timeout_minutes: Mapped[int] = mapped_column(Integer, default=0)  # 扩展字段：开赛后多少分钟进入超时扣分，0 关闭
+    timeout_rate: Mapped[float] = mapped_column(Float, default=0.5)   # 扩展字段：超时后得分保留比例
     created_at: Mapped[int] = mapped_column(Integer, default=utcnow)
 
 
