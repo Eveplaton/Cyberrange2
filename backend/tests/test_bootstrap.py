@@ -39,4 +39,4 @@ def test_migrate_adds_missing_columns(tmp_path):
     _migrate(e)
     insp = inspect(e)
     assert 'expires_at' in {c['name'] for c in insp.get_columns('users')}
-    assert {'dark_mode_ledger_id', 'timeout_minutes', 'timeout_rate'} <= {c['name'] for c in insp.get_columns('competitions')}
+    assert {'team_mode', 'dark_mode_ledger_id', 'timeout_minutes', 'timeout_rate'} <= {c['name'] for c in insp.get_columns('competitions')}

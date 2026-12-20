@@ -30,6 +30,8 @@ def _migrate(engine) -> None:
             conn.execute(text('ALTER TABLE users ADD COLUMN expires_at INTEGER'))
         if 'competitions' in tables:
             existing = {c['name'] for c in insp.get_columns('competitions')}
+            if 'team_mode' not in existing:
+                conn.execute(text("ALTER TABLE competitions ADD COLUMN team_mode VARCHAR(16) NOT NULL DEFAULT 'team'"))
             if 'dark_mode_ledger_id' not in existing:
                 conn.execute(text('ALTER TABLE competitions ADD COLUMN dark_mode_ledger_id INTEGER'))
             if 'timeout_minutes' not in existing:
