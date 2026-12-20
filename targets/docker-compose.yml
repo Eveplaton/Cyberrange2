@@ -1,0 +1,19 @@
+services:
+  target:
+    build: .
+    container_name: cyber-base-target
+    environment:
+      FLAG: "${FLAG:-flag{base_target_demo}}"
+      PORT: "8000"
+    ports:
+      # 只向宿主机映射一个端口：8080 -> 容器内 8000
+      - "8080:8000"
+    networks:
+      - cyber-target-net
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  cyber-target-net:
+    driver: bridge

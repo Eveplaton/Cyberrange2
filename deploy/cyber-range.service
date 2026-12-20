@@ -1,0 +1,13 @@
+[Unit]
+Description=Cyber Range Backend (FastAPI)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/cyber-range-pro/backend
+EnvironmentFile=/opt/cyber-range-pro/backend/.env
+ExecStart=/opt/cyber-range-pro/.venv/bin/python -m uvicorn app.server:factory --factory --host 127.0.0.1 --port 8000
+Restart=always
+User=www-data
+
+[Install]
+WantedBy=multi-user.target
