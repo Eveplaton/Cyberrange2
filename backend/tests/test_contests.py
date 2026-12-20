@@ -74,3 +74,34 @@ def test_list_teams_requires_manager(full_app):
     pa = _login(app, 'player_A', 'player123')
     xiaosai = _contest(pa.get('/api/contests').json()['data'], '校赛')
     assert pa.get(f'/api/contests/{xiaosai["id"]}/teams').status_code == 403
+
+
+def test_update_contest_pause_freeze_timeout(full_app):
+    app = full_app
+    admin = _login(app, 'admin', 'admin12345')
+    xiaosai = _contest(admin.get('/api/contests').json()['data'], '校赛')
+    cid = xiaosai['id']
+
+    assert admin.patch(f'/api/contests/{cid}', json={'status': 'paused'}).json()['data']['status'] == 'paused'
+    assert admin.patch(f'/api/contests/{cid}', json={'status': 'running'}).json()['data']['status'] == 'running'
+    assert admin.patch(f'/api/contests/{cid}', json={'is_dark_mode': 1}).status_code == 200
+    assert admin.patch(f'/api/contests/{cid}', json={'timeout_minutes': 30, 'timeout_rate': 0.5}).status_code == 200
+
+    from app.db import SessionLocal
+    from app.models import Competition
+    with SessionLocal() as db:
+        c = db.get(Competition, cid)
+        assert c.status == 'running'
+        assert c.is_dark_mode == 1
+        assert c.dark_mode_time is not None
+        assert c.paused_start is not None  # 曾暂停
+        assert c.paused_end is not None    # 曾恢复
+        assert c.timeout_minutes == 30
+        assert c.timeout_rate == 0.5
+
+
+def test_update_contest_requires_manager(full_app):
+    app = full_app
+    pa = _login(app, 'player_A', 'player123')
+    xiaosai = _contest(pa.get('/api/contests').json()['data'], '校赛')
+    assert pa.patch(f'/api/contests/{xiaosai["id"]}', json={'status': 'paused'}).status_code == 403

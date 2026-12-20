@@ -43,6 +43,17 @@ class ContestCreate(BaseModel):
     end_at: int | None = None
 
 
+class ContestUpdate(BaseModel):
+    title: str | None = None
+    start_at: int | None = None
+    end_at: int | None = None
+    status: Literal['draft', 'running', 'paused', 'ended'] | None = None
+    is_dark_mode: int | None = None
+    dark_mode_time: int | None = None
+    timeout_minutes: int | None = None
+    timeout_rate: float | None = None
+
+
 class TeamCreate(BaseModel):
     name: str = Field(min_length=1, max_length=64)
 

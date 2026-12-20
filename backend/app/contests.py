@@ -37,7 +37,7 @@ from app.rbac import (
     require_competition_permission,
     require_permission,
 )
-from app.schemas import ContestCreate, JoinByCode, ParticipantAdd, ParticipantStatus, TeamCreate
+from app.schemas import ContestCreate, ContestUpdate, JoinByCode, ParticipantAdd, ParticipantStatus, TeamCreate
 
 router = APIRouter(prefix='/api/contests', tags=['contests'])
 
@@ -103,6 +103,34 @@ def create_contest(body: ContestCreate, request: Request, user: User = Depends(c
                     target=f'competition:{c.id}', after={'title': c.title})
         db.commit()
         return {'code': 0, 'message': '创建成功', 'data': {'id': c.id, 'title': c.title}}
+
+
+@router.patch('/{contest_id}')
+def update_contest(contest_id: int, body: ContestUpdate, request: Request, user: User = Depends(current_user)):
+    with request.app.state.sessions() as db:
+        require_competition_permission(db, contest_id, user.id, action='contest.update')
+        c = db.get(Competition, contest_id)
+        if c is None:
+            raise HTTPException(404, '比赛不存在')
+        fields = body.model_dump(exclude_unset=True)
+        # 状态切换副作用：暂停记 paused_start，恢复记 paused_end
+        if 'status' in fields and fields['status'] != c.status:
+            new_status = fields['status']
+            if new_status == 'paused':
+                c.paused_start = utcnow()
+            elif new_status == 'running' and c.status == 'paused':
+                c.paused_end = utcnow()
+        # 冻结副作用：首次冻结记 dark_mode_time
+        if 'is_dark_mode' in fields and fields['is_dark_mode'] and not c.is_dark_mode:
+            c.dark_mode_time = utcnow()
+        before = {'status': c.status, 'is_dark_mode': c.is_dark_mode}
+        for key, value in fields.items():
+            setattr(c, key, value)
+        write_audit(db, actor_id=user.id, action='contest.update', result='success',
+                    target=f'competition:{contest_id}', before=before,
+                    after={'status': c.status, 'is_dark_mode': c.is_dark_mode})
+        db.commit()
+        return {'code': 0, 'message': '已更新', 'data': _contest_view(db, c, user.id)}
 
 
 @router.delete('/{contest_id}')
