@@ -22,3 +22,17 @@ def db_session():
     yield session
     session.rollback()
     session.close()
+
+
+@pytest.fixture()
+def client():
+    """一个全新的 FastAPI 应用 + TestClient（空库起步，测试间隔离）。"""
+    from app.db import Base, engine
+    from app.main import create_app
+    from fastapi.testclient import TestClient
+
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    app = create_app()
+    with TestClient(app) as c:
+        yield c

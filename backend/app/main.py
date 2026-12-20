@@ -1,0 +1,45 @@
+"""应用工厂：建表、装配状态、统一错误响应、挂载路由。"""
+import logging
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app import auth
+from app.config import settings
+from app.db import SessionLocal, init_db
+
+logger = logging.getLogger('cyber-range')
+
+
+def _validation_message(exc: RequestValidationError) -> str:
+    missing = []
+    for err in exc.errors():
+        loc = '.'.join(str(x) for x in err.get('loc', []))
+        missing.append(loc)
+    return '参数校验失败，缺失或非法字段：' + ', '.join(missing)
+
+
+def create_app() -> FastAPI:
+    init_db()
+    app = FastAPI(title='Cyber Range', docs_url='/docs', openapi_url='/openapi.json')
+    app.state.session_key = settings.session_key
+    app.state.sessions = SessionLocal
+
+    @app.exception_handler(HTTPException)
+    async def _http_exc(request: Request, exc: HTTPException):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={'code': exc.status_code, 'message': exc.detail, 'data': None})
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_exc(request: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content={'code': 422, 'message': _validation_message(exc), 'data': None})
+
+    @app.exception_handler(Exception)
+    async def _unhandled(request: Request, exc: Exception):
+        logger.exception('unhandled error on %s %s', request.method, request.url.path)
+        return JSONResponse(status_code=500, content={'code': 500, 'message': '服务器内部错误', 'data': None})
+
+    app.include_router(auth.router)
+    return app
