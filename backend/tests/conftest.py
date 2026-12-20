@@ -36,3 +36,49 @@ def client():
     app = create_app()
     with TestClient(app) as c:
         yield c
+
+
+def _seed_rbac_base():
+    """测试用 RBAC 底座：全平台权限 + admin/player 角色 + admin/player_A/player_B 账号。"""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Role, User, UserRole
+    from app.rbac import ensure_admin_permissions, ensure_global_permissions
+    from app.security import hash_password
+
+    with SessionLocal() as db:
+        ensure_global_permissions(db)
+        admin = db.scalar(select(Role).where(Role.code == 'admin'))
+        if admin is None:
+            admin = Role(code='admin', name='管理员')
+            db.add(admin)
+            db.flush()
+        player = db.scalar(select(Role).where(Role.code == 'player'))
+        if player is None:
+            player = Role(code='player', name='选手')
+            db.add(player)
+            db.flush()
+        ensure_admin_permissions(db)
+        accounts = [('admin', admin, 'admin12345'), ('player_A', player, 'player123'), ('player_B', player, 'player123')]
+        for username, role, pwd in accounts:
+            user = db.scalar(select(User).where(User.username == username))
+            if user is None:
+                user = User(username=username, password_hash=hash_password(pwd))
+                db.add(user)
+                db.flush()
+            if db.get(UserRole, (user.id, role.id, 0)) is None:
+                db.add(UserRole(user_id=user.id, role_id=role.id, competition_id=0))
+        db.commit()
+
+
+@pytest.fixture()
+def seeded_app():
+    """空库 + RBAC 底座的 FastAPI 应用（不返回 client，测试自行建 TestClient 登录不同账号）。"""
+    from app.db import Base, engine
+    from app.main import create_app
+
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    _seed_rbac_base()
+    return create_app()

@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app import auth
+from app import auth, roles, users
 from app.config import settings
 from app.db import SessionLocal, init_db
 
@@ -42,4 +42,6 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=500, content={'code': 500, 'message': '服务器内部错误', 'data': None})
 
     app.include_router(auth.router)
+    app.include_router(users.router)
+    app.include_router(roles.router)
     return app
