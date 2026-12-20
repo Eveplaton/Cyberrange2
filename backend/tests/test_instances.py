@@ -82,3 +82,30 @@ def test_cross_team_flag_cheat_log(full_app):
         assert len(cheat) >= 1
         assert cheat[0].submitter_team_id == team_b_id
         assert cheat[0].owner_team_id == team_a_id
+
+
+def test_reset_all_instances(full_app):
+    app = full_app
+    admin = _login(app, 'admin', 'admin12345')
+    cid = _contest(admin.get('/api/contests').json()['data'], '校赛')['id']
+
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        before_flag = db.scalar(select(Instance).where(
+            Instance.competition_id == cid, Instance.status == 'running')).dynamic_flag
+
+    r = admin.post(f'/api/contests/{cid}/instances/reset')
+    assert r.status_code == 200
+    assert r.json()['data']['count'] >= 1
+
+    with SessionLocal() as db:
+        after_flag = db.scalar(select(Instance).where(
+            Instance.competition_id == cid, Instance.status == 'running')).dynamic_flag
+    assert before_flag != after_flag  # 动态 flag 已重新签发
+
+
+def test_reset_all_instances_requires_manager(full_app):
+    app = full_app
+    pa = _login(app, 'player_A', 'player123')
+    cid = _contest(pa.get('/api/contests').json()['data'], '校赛')['id']
+    assert pa.post(f'/api/contests/{cid}/instances/reset').status_code == 403

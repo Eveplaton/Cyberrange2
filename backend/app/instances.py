@@ -21,6 +21,7 @@ from app.models import (
     User,
     utcnow,
 )
+from app.rbac import require_competition_permission
 from app.security import decrypt_flag, encrypt_flag
 
 router = APIRouter(prefix='/api/contests/{contest_id}/challenges/{challenge_id}', tags=['instances'])
@@ -176,6 +177,24 @@ def reset_instance(contest_id: int, challenge_id: int, request: Request, user: U
         write_audit(db, actor_id=user.id, action='instance.reset', result='success', target=f'instance:{inst.id}')
         db.commit()
         return {'code': 0, 'message': '实例已重置', 'data': view}
+
+
+# ------------------------------------------------------------------ 批量重置（本场管理员）
+@detail_router.post('/instances/reset')
+def reset_all_instances(contest_id: int, request: Request, user: User = Depends(current_user)):
+    with request.app.state.sessions() as db:
+        require_competition_permission(db, contest_id, user.id, action='instances.reset_all')
+        instances = db.scalars(select(Instance).where(
+            Instance.competition_id == contest_id, Instance.status == 'running')).all()
+        count = 0
+        for inst in instances:
+            flag = f'flag{{dyn_{inst.team_id}_{_secrets.token_hex(6)}}}'
+            inst.dynamic_flag = encrypt_flag(flag, inst.challenge_id, settings.session_key)
+            count += 1
+        write_audit(db, actor_id=user.id, action='instances.reset_all', result='success',
+                    target=f'competition:{contest_id}', after={'count': count})
+        db.commit()
+        return {'code': 0, 'message': f'已重置 {count} 个实例', 'data': {'count': count}}
 
 
 # ------------------------------------------------------------------ 实例详情（跨队伍越权在此拦截）
