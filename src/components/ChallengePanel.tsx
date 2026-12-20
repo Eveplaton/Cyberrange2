@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { App as AntApp, Button, Card, Descriptions, Drawer, Empty, Input, List, Popconfirm, Space, Tag, Typography } from 'antd'
-import { CheckCircleFilled, PlayCircleOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
-import { api } from '../api'
+import { App as AntApp, Button, Card, Descriptions, Drawer, Empty, Input, List, Popconfirm, Space, Tag, Typography, Upload } from 'antd'
+import { CheckCircleFilled, PlayCircleOutlined, ReloadOutlined, StopOutlined, UploadOutlined } from '@ant-design/icons'
+import { api, upload } from '../api'
 import { CATEGORY_COLOR, DIFFICULTY_COLOR, type ChallengeDetail, type ChallengeItem, type InstanceInfo } from '../types'
 
 export default function ChallengePanel({ contestId, manager = false, onChanged }: { contestId: number; manager?: boolean; onChanged?: () => void }) {
@@ -85,6 +85,15 @@ export default function ChallengePanel({ contestId, manager = false, onChanged }
     load(); onChanged?.()
   }
 
+  const doUpload = async (file: File) => {
+    if (!active) return
+    await upload(`/api/contests/${contestId}/challenges/${active.id}/attachments`, file)
+    message.success('附件已上传')
+    const r = await api<ChallengeDetail>(`/api/contests/${contestId}/challenges/${active.id}`)
+    setActive(r.data)
+    load()
+  }
+
   return (
     <div>
       <List
@@ -138,14 +147,19 @@ export default function ChallengePanel({ contestId, manager = false, onChanged }
 
             <Descriptions column={1} size="small" bordered>
               <Descriptions.Item label="题目描述">{active.description || '（无描述）'}</Descriptions.Item>
-              {active.attachments.length > 0 && (
+              {(active.attachments.length > 0 || manager) && (
                 <Descriptions.Item label="附件">
-                  <Space direction="vertical">
+                  <Space direction="vertical" style={{ width: '100%' }}>
                     {active.attachments.map((a) => (
                       <a key={a.id} href={`/api/contests/${contestId}/attachments/${a.id}/download`} target="_blank" rel="noreferrer">
                         {a.file_name}
                       </a>
                     ))}
+                    {manager && (
+                      <Upload showUploadList={false} beforeUpload={(f) => { doUpload(f); return false }}>
+                        <Button size="small" icon={<UploadOutlined />}>上传附件</Button>
+                      </Upload>
+                    )}
                   </Space>
                 </Descriptions.Item>
               )}
