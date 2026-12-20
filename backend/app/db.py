@@ -20,7 +20,26 @@ engine = make_engine(settings.database_url)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 
+def _migrate(engine) -> None:
+    """轻量迁移：给已存在的旧表补齐新增的扩展列（不删数据，幂等）。"""
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    tables = set(insp.get_table_names())
+    with engine.begin() as conn:
+        if 'users' in tables and 'expires_at' not in {c['name'] for c in insp.get_columns('users')}:
+            conn.execute(text('ALTER TABLE users ADD COLUMN expires_at INTEGER'))
+        if 'competitions' in tables:
+            existing = {c['name'] for c in insp.get_columns('competitions')}
+            if 'dark_mode_ledger_id' not in existing:
+                conn.execute(text('ALTER TABLE competitions ADD COLUMN dark_mode_ledger_id INTEGER'))
+            if 'timeout_minutes' not in existing:
+                conn.execute(text('ALTER TABLE competitions ADD COLUMN timeout_minutes INTEGER NOT NULL DEFAULT 0'))
+            if 'timeout_rate' not in existing:
+                conn.execute(text('ALTER TABLE competitions ADD COLUMN timeout_rate FLOAT NOT NULL DEFAULT 0.5'))
+
+
 def init_db() -> None:
-    """按模型建全部表（幂等）。"""
+    """按模型建全部表，并给旧库补齐缺失的列（幂等）。"""
     from app import models  # noqa: F401  确保所有模型注册到 Base.metadata
     Base.metadata.create_all(engine)
+    _migrate(engine)

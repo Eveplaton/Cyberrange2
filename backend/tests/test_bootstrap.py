@@ -25,3 +25,18 @@ def test_create_app_requires_session_key(monkeypatch):
     monkeypatch.setattr(config.settings, 'session_key', '')
     with pytest.raises(RuntimeError):
         create_app()
+
+
+def test_migrate_adds_missing_columns(tmp_path):
+    from sqlalchemy import inspect, text
+
+    from app.db import _migrate, make_engine
+
+    e = make_engine('sqlite:///' + str(tmp_path / 'old.db'))
+    with e.begin() as conn:
+        conn.execute(text('CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(64))'))
+        conn.execute(text('CREATE TABLE competitions (id INTEGER PRIMARY KEY, title VARCHAR(128))'))
+    _migrate(e)
+    insp = inspect(e)
+    assert 'expires_at' in {c['name'] for c in insp.get_columns('users')}
+    assert {'dark_mode_ledger_id', 'timeout_minutes', 'timeout_rate'} <= {c['name'] for c in insp.get_columns('competitions')}
