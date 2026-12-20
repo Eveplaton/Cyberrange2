@@ -64,7 +64,7 @@ export default function Contest() {
             children: (
               <Space direction="vertical" size={16} style={{ width: '100%' }}>
                 {manager && <Button type="primary" onClick={() => setChModal(true)}>新建题目</Button>}
-                <ChallengePanel contestId={cid} />
+                <ChallengePanel contestId={cid} manager={manager} onChanged={loadContest} />
               </Space>
             ),
           },

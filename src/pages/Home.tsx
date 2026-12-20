@@ -11,7 +11,7 @@ export default function Home() {
 
   return (
     <div className="page-wrap">
-      <Card style={{ textAlign: 'center', padding: '48px 24px', background: 'linear-gradient(135deg,#0f172a,#1e3a8a 60%,#0e7490)' }}>
+      <Card style={{ textAlign: 'center', padding: '72px 24px', background: 'linear-gradient(135deg,#0f172a,#1e3a8a 60%,#0e7490)' }}>
         <SafetyCertificateOutlined style={{ fontSize: 48, color: '#38bdf8' }} />
         <Title level={2} style={{ color: '#fff', marginTop: 16 }}>网络靶场 · CTF 平台</Title>
         <Paragraph style={{ color: '#e2e8f0', fontSize: 16 }}>
@@ -31,11 +31,6 @@ export default function Home() {
           )}
         </Space>
       </Card>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginTop: 24 }}>
-        <Card title="做题模块"><Paragraph type="secondary">静态 / 动态题、附件下载、提交判题、动态分与血奖。</Paragraph></Card>
-        <Card title="组队协作"><Paragraph type="secondary">队长建队、邀请码加入、队长/队员角色。</Paragraph></Card>
-        <Card title="访问控制"><Paragraph type="secondary">RBAC 权限 + 跨队伍资源隔离，越权统一 403 并落审计。</Paragraph></Card>
-      </div>
     </div>
   )
 }

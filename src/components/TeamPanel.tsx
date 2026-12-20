@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
-import { App as AntApp, Button, Card, Input, Space, Tag, Typography } from 'antd'
+import { App as AntApp, Button, Card, Input, Space, Table, Tag, Typography } from 'antd'
+import dayjs from 'dayjs'
 import { api } from '../api'
 import { useAuth } from '../auth-context'
 import type { ParticipationInfo, TeamDetail } from '../types'
+
+interface InviteInfo { code: string; expires_at: number }
 
 export default function TeamPanel({ contestId, onChanged }: { contestId: number; onChanged?: () => void }) {
   const { message } = AntApp.useApp()
   const { user } = useAuth()
   const [part, setPart] = useState<ParticipationInfo | null>(null)
   const [team, setTeam] = useState<TeamDetail | null>(null)
-  const [invite, setInvite] = useState<string | null>(null)
+  const [invite, setInvite] = useState<InviteInfo | null>(null)
   const [teamName, setTeamName] = useState('')
   const [joinCode, setJoinCode] = useState('')
 
@@ -41,8 +44,8 @@ export default function TeamPanel({ contestId, onChanged }: { contestId: number;
 
   const genInvite = async () => {
     if (!team) return
-    const r = await api<{ code: string }>(`/api/contests/${contestId}/teams/${team.id}/invites`, { method: 'POST' })
-    setInvite(r.data.code)
+    const r = await api<InviteInfo>(`/api/contests/${contestId}/teams/${team.id}/invites`, { method: 'POST' })
+    setInvite(r.data)
   }
 
   const join = async () => {
@@ -79,24 +82,35 @@ export default function TeamPanel({ contestId, onChanged }: { contestId: number;
 
   return (
     <Card title={`我的队伍 · ${team?.name ?? ''}`} size="small">
-      <Space direction="vertical" style={{ width: '100%' }}>
+      <Space direction="vertical" size={12} style={{ width: '100%' }}>
         {part.status === 'banned' && <Tag color="red">本场已停用</Tag>}
-        <div>
-          {team?.members.map((m) => (
-            <Tag key={m.user_id} color={m.member_role === 'captain' ? 'blue' : 'default'}>
-              {m.username}{m.member_role === 'captain' ? '（队长）' : ''}
-            </Tag>
-          ))}
-        </div>
+        <Table
+          rowKey="user_id"
+          size="small"
+          pagination={false}
+          dataSource={team?.members ?? []}
+          columns={[
+            { title: '成员', dataIndex: 'username' },
+            { title: '角色', dataIndex: 'member_role', width: 100, render: (r: string) => (r === 'captain' ? <Tag color="blue">队长</Tag> : <Tag>队员</Tag>) },
+          ]}
+          locale={{ emptyText: <Typography.Text type="secondary">暂无成员</Typography.Text> }}
+        />
         {isCaptain && (
           <>
             <Space.Compact style={{ width: '100%' }}>
               <Input placeholder="新队名" value={teamName} onChange={(e) => setTeamName(e.target.value)} />
               <Button onClick={createTeam}>建队/改名</Button>
             </Space.Compact>
-            <Space>
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
               <Button onClick={genInvite}>生成邀请码</Button>
-              {invite && <Typography.Text copyable className="mono">{invite}</Typography.Text>}
+              {invite && (
+                <>
+                  <Typography.Text copyable className="mono">{invite.code}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    有效期至 {dayjs(invite.expires_at * 1000).format('YYYY-MM-DD HH:mm')}，仅供一人使用，用后失效
+                  </Typography.Text>
+                </>
+              )}
             </Space>
           </>
         )}

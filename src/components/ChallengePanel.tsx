@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { App as AntApp, Button, Card, Descriptions, Drawer, Empty, Input, List, Space, Tag, Typography } from 'antd'
+import { App as AntApp, Button, Card, Descriptions, Drawer, Empty, Input, List, Popconfirm, Space, Tag, Typography } from 'antd'
 import { CheckCircleFilled, PlayCircleOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
 import { api } from '../api'
 import { CATEGORY_COLOR, DIFFICULTY_COLOR, type ChallengeDetail, type ChallengeItem, type InstanceInfo } from '../types'
 
-export default function ChallengePanel({ contestId }: { contestId: number }) {
+export default function ChallengePanel({ contestId, manager = false, onChanged }: { contestId: number; manager?: boolean; onChanged?: () => void }) {
   const { message } = AntApp.useApp()
   const [challenges, setChallenges] = useState<ChallengeItem[]>([])
   const [active, setActive] = useState<ChallengeDetail | null>(null)
@@ -73,6 +73,18 @@ export default function ChallengePanel({ contestId }: { contestId: number }) {
     message.success('实例已重置，flag 已重新签发')
   }
 
+  const togglePublish = async (c: ChallengeItem) => {
+    await api(`/api/contests/${contestId}/challenges/${c.id}`, { method: 'PATCH', body: JSON.stringify({ is_published: c.is_published ? 0 : 1 }) })
+    message.success(c.is_published ? '已下架' : '已发布')
+    load(); onChanged?.()
+  }
+
+  const deleteChallenge = async (c: ChallengeItem) => {
+    await api(`/api/contests/${contestId}/challenges/${c.id}`, { method: 'DELETE' })
+    message.success('已删除')
+    load(); onChanged?.()
+  }
+
   return (
     <div>
       <List
@@ -86,11 +98,20 @@ export default function ChallengePanel({ contestId }: { contestId: number }) {
               onClick={() => open(c)}
               title={c.title}
               extra={c.solved ? <CheckCircleFilled style={{ color: '#16a34a' }} /> : null}
+              actions={manager ? [
+                <Button key="pub" type="link" size="small" onClick={(e) => { e.stopPropagation(); togglePublish(c) }}>
+                  {c.is_published ? '下架' : '发布'}
+                </Button>,
+                <Popconfirm key="del" title="删除该题？" onConfirm={() => deleteChallenge(c)}>
+                  <Button type="link" size="small" danger onClick={(e) => e.stopPropagation()}>删除</Button>
+                </Popconfirm>,
+              ] : undefined}
             >
               <Space wrap size={4}>
                 {c.category && <Tag color={CATEGORY_COLOR[c.category]}>{c.category}</Tag>}
                 {c.difficulty && <Tag color={DIFFICULTY_COLOR[c.difficulty]}>{c.difficulty}</Tag>}
                 {c.is_dynamic ? <Tag>动态</Tag> : null}
+                {!c.is_published && <Tag color="orange">草稿</Tag>}
               </Space>
               <div style={{ marginTop: 8 }}>
                 <Typography.Text type="secondary">{c.score} 分</Typography.Text>
