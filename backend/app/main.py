@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import announcements, writeups
-from app import auth, challenges, contests, health, instances, roles, scoring, users
+from app import audit, auth, challenges, contests, health, instances, roles, scoring, users
 from app.config import settings
 from app.db import SessionLocal, init_db
 
@@ -57,4 +57,5 @@ def create_app() -> FastAPI:
     app.include_router(announcements.router)
     app.include_router(writeups.router)
     app.include_router(health.router)
+    app.include_router(audit.router)
     return app

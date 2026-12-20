@@ -6,10 +6,14 @@
 """
 import json
 
-from fastapi import Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 
+from app.deps import current_user
 from app.models import AuditLog, User
+from app.rbac import AUDIT_VIEW, require_permission
+
+router = APIRouter(tags=['audit'])
 
 _SNAPSHOT_LIMIT = 2000
 
@@ -37,30 +41,27 @@ def write(db, *, actor_id: int, action: str, result: str = 'success',
     ))
 
 
-def install(app, sessions, current_user):
-    from app.rbac import AUDIT_VIEW, require_permission
-
-    @app.get('/api/audit-logs')
-    def list_audit_logs(limit: int = 100, user=Depends(current_user)):
-        with sessions() as db:
-            require_permission(db, user.id, AUDIT_VIEW, action='audit.list')
-            limit = max(1, min(limit, 500))
-            rows = db.execute(
-                select(AuditLog, User.username)
-                .join(User, User.id == AuditLog.actor_id)
-                .order_by(AuditLog.id.desc())
-                .limit(limit)
-            ).all()
-            return {'code': 0, 'message': '获取成功', 'data': [
-                {
-                    'id': log.id,
-                    'actor': {'id': log.actor_id, 'username': username},
-                    'action': log.action,
-                    'result': log.result_code,
-                    'target': log.target,
-                    'before_snapshot': log.before_snapshot,
-                    'after_snapshot': log.after_snapshot,
-                    'created_at': log.created_at,
-                }
-                for log, username in rows
-            ]}
+@router.get('/api/audit-logs')
+def list_audit_logs(limit: int = 100, request: Request = None, user=Depends(current_user)):
+    with request.app.state.sessions() as db:
+        require_permission(db, user.id, AUDIT_VIEW, action='audit.list')
+        limit = max(1, min(limit, 500))
+        rows = db.execute(
+            select(AuditLog, User.username)
+            .join(User, User.id == AuditLog.actor_id)
+            .order_by(AuditLog.id.desc())
+            .limit(limit)
+        ).all()
+        return {'code': 0, 'message': '获取成功', 'data': [
+            {
+                'id': log.id,
+                'actor': {'id': log.actor_id, 'username': username},
+                'action': log.action,
+                'result': log.result_code,
+                'target': log.target,
+                'before_snapshot': log.before_snapshot,
+                'after_snapshot': log.after_snapshot,
+                'created_at': log.created_at,
+            }
+            for log, username in rows
+        ]}
