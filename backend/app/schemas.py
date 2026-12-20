@@ -19,6 +19,16 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ImportUser(BaseModel):
+    username: str = ''
+    password: str = ''
+    expires_at: int | None = None
+
+
+class ImportUsers(BaseModel):
+    users: list[ImportUser]
+
+
 class StatusUpdate(BaseModel):
     status: Literal['active', 'ban']
 

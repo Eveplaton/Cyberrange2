@@ -1,7 +1,7 @@
 """依赖注入：识别当前登录用户。"""
 from fastapi import HTTPException, Request
 
-from app.models import User
+from app.models import User, utcnow
 from app.security import decode_token
 
 
@@ -20,7 +20,7 @@ def current_user(request: Request) -> User:
     user_id, token_version = decoded
     with request.app.state.sessions() as db:
         user = db.get(User, user_id)
-        if not user or user.status == 'ban':
+        if not user or user.status == 'ban' or (user.expires_at is not None and user.expires_at < utcnow()):
             raise HTTPException(401, '账号不可用')
         if (user.token_version or 0) != token_version:
             raise HTTPException(401, '登录已失效')

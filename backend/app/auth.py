@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.audit import write as write_audit
 from app.deps import current_user
-from app.models import Role, User, UserRole
+from app.models import Role, User, UserRole, utcnow
 from app.rbac import user_permission_codes
 from app.schemas import LoginRequest, RegisterRequest
 from app.security import create_token, hash_password, verify_password
@@ -47,7 +47,8 @@ def login(body: LoginRequest, request: Request, response: Response):
         user = db.scalar(select(User).where(User.username == body.username.strip()))
         if user is None:
             raise HTTPException(401, LOGIN_FAILED_MSG)
-        if user.status == 'ban' or not verify_password(body.password, user.password_hash):
+        if user.status == 'ban' or (user.expires_at is not None and user.expires_at < utcnow()) \
+                or not verify_password(body.password, user.password_hash):
             write_audit(db, actor_id=user.id, action='auth.login', result='denied', target=f'user:{user.id}')
             db.commit()
             raise HTTPException(401, LOGIN_FAILED_MSG)

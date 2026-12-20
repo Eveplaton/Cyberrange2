@@ -18,7 +18,7 @@ from app.models import (
     utcnow,
 )
 from app.rbac import ROLE_MANAGE, USER_MANAGE, require_permission
-from app.schemas import AssignRoles, ResetPassword, StatusUpdate, UserCreate
+from app.schemas import AssignRoles, ImportUsers, ResetPassword, StatusUpdate, UserCreate
 from app.security import hash_password
 
 router = APIRouter(prefix='/api/users', tags=['users'])
@@ -53,6 +53,37 @@ def create_user(body: UserCreate, request: Request, user: User = Depends(current
                     target=f'user:{new_user.id}', after={'username': username})
         db.commit()
         return {'code': 0, 'message': '创建成功', 'data': _public(new_user)}
+
+
+@router.post('/import')
+def import_users(body: ImportUsers, request: Request, user: User = Depends(current_user)):
+    with request.app.state.sessions() as db:
+        require_permission(db, user.id, USER_MANAGE, action='user.import')
+        existing = set(db.scalars(select(User.username)).all())
+        seen: set[str] = set()
+        created: list[dict] = []
+        failed: list[dict] = []
+        for u in body.users:
+            username = u.username.strip()
+            if not username:
+                failed.append({'username': '', 'reason': '用户名不能为空'})
+                continue
+            if not u.password:
+                failed.append({'username': username, 'reason': '密码不能为空'})
+                continue
+            if username in existing or username in seen:
+                failed.append({'username': username, 'reason': '用户名已存在'})
+                continue
+            seen.add(username)
+            new_user = User(username=username, password_hash=hash_password(u.password), expires_at=u.expires_at)
+            db.add(new_user)
+            db.flush()
+            created.append({'id': new_user.id, 'username': username, 'expires_at': u.expires_at})
+        write_audit(db, actor_id=user.id, action='user.import', result='success',
+                    after={'created': len(created), 'failed': len(failed)})
+        db.commit()
+        return {'code': 0, 'message': '导入完成', 'data': {
+            'success_count': len(created), 'failed': failed, 'created': created}}
 
 
 @router.patch('/{user_id}/status')
