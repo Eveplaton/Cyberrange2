@@ -78,7 +78,6 @@ class Competition(Base):
     paused_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_dark_mode: Mapped[int] = mapped_column(Integer, default=0)
     dark_mode_time: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    first_blood_bonus: Mapped[float] = mapped_column(Float, default=0.0)  # 扩展字段
     created_at: Mapped[int] = mapped_column(Integer, default=utcnow)
 
 

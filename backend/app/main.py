@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app import auth, contests, roles, users
+from app import auth, challenges, contests, roles, scoring, users
 from app.config import settings
 from app.db import SessionLocal, init_db
 
@@ -45,4 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(users.router)
     app.include_router(roles.router)
     app.include_router(contests.router)
+    app.include_router(challenges.router)
+    app.include_router(challenges.dl_router)
+    app.include_router(scoring.scoreboard_router)
     return app

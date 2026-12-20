@@ -57,3 +57,33 @@ class ParticipantAdd(BaseModel):
 
 class ParticipantStatus(BaseModel):
     status: Literal['active', 'banned']
+
+
+class ChallengeCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=128)
+    category: str | None = None
+    difficulty: str | None = None
+    description: str | None = None
+    initial_score: float
+    decay_step: float | None = None
+    low_rate: float = 0.1
+    is_dynamic: int = 0
+    static_flag: str | None = None
+    flag_check_mode: str = 'EXACT'
+
+
+class ChallengeUpdate(BaseModel):
+    title: str | None = None
+    category: str | None = None
+    difficulty: str | None = None
+    description: str | None = None
+    initial_score: float | None = None
+    decay_step: float | None = None
+    low_rate: float | None = None
+    is_published: int | None = None
+    static_flag: str | None = None
+    flag_check_mode: str | None = None
+
+
+class SubmitFlag(BaseModel):
+    flag: str = Field(min_length=1, max_length=255)
