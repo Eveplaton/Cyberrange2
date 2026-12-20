@@ -87,3 +87,18 @@ class ChallengeUpdate(BaseModel):
 
 class SubmitFlag(BaseModel):
     flag: str = Field(min_length=1, max_length=255)
+
+
+class AnnouncementCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=128)
+    content: str | None = None
+
+
+class AnnouncementUpdate(BaseModel):
+    title: str | None = None
+    content: str | None = None
+
+
+class WriteupCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=128)
+    content: str | None = None
