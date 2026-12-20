@@ -105,3 +105,16 @@ def test_update_contest_requires_manager(full_app):
     pa = _login(app, 'player_A', 'player123')
     xiaosai = _contest(pa.get('/api/contests').json()['data'], '校赛')
     assert pa.patch(f'/api/contests/{xiaosai["id"]}', json={'status': 'paused'}).status_code == 403
+
+
+def test_start_and_end_contest(full_app):
+    app = full_app
+    admin = _login(app, 'admin', 'admin12345')
+    xinsheng = _contest(admin.get('/api/contests').json()['data'], '新生赛')
+    assert xinsheng['status'] == 'draft'
+    # 开始比赛：draft → running
+    r = admin.patch(f'/api/contests/{xinsheng["id"]}', json={'status': 'running'})
+    assert r.status_code == 200 and r.json()['data']['status'] == 'running'
+    # 结束比赛：running → ended
+    r2 = admin.patch(f'/api/contests/{xinsheng["id"]}', json={'status': 'ended'})
+    assert r2.status_code == 200 and r2.json()['data']['status'] == 'ended'

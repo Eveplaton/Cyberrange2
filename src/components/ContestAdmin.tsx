@@ -28,11 +28,20 @@ export default function ContestAdmin({ contest }: { contest: ContestItem }) {
         <Space wrap>
           <Tag color={statusColor[c.status]}>{c.status}</Tag>
           <Tag color={c.team_mode === 'solo' ? 'default' : 'blue'}>{c.team_mode === 'solo' ? '单人赛' : '多人赛'}</Tag>
-          {c.status === 'running'
-            ? <Button size="small" danger onClick={() => patch({ status: 'paused' })}>暂停比赛</Button>
-            : c.status === 'paused'
-              ? <Button size="small" onClick={() => patch({ status: 'running' })}>恢复比赛</Button>
-              : null}
+          {c.status === 'draft' && (
+            <Button size="small" type="primary" onClick={() => patch({ status: 'running' })}>开始比赛</Button>
+          )}
+          {c.status === 'running' && (
+            <Button size="small" danger onClick={() => patch({ status: 'paused' })}>暂停比赛</Button>
+          )}
+          {c.status === 'paused' && (
+            <Button size="small" type="primary" onClick={() => patch({ status: 'running' })}>恢复比赛</Button>
+          )}
+          {(c.status === 'running' || c.status === 'paused') && (
+            <Popconfirm title="结束本场比赛？结束后将不能提交" onConfirm={() => patch({ status: 'ended' })}>
+              <Button size="small" danger>结束比赛</Button>
+            </Popconfirm>
+          )}
           {c.is_dark_mode
             ? <Button size="small" onClick={() => patch({ is_dark_mode: 0 })}>解冻榜单</Button>
             : <Button size="small" onClick={() => patch({ is_dark_mode: 1 })}>冻结榜单</Button>}
