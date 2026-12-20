@@ -40,3 +40,20 @@ def test_migrate_adds_missing_columns(tmp_path):
     insp = inspect(e)
     assert 'expires_at' in {c['name'] for c in insp.get_columns('users')}
     assert {'team_mode', 'dark_mode_ledger_id', 'timeout_minutes', 'timeout_rate'} <= {c['name'] for c in insp.get_columns('competitions')}
+
+
+def test_schema_sql_creates_all_tables(tmp_path):
+    """从零执行 01_schema.sql → 23 张表齐全（含关联表）。"""
+    import sqlite3
+    from pathlib import Path
+
+    from app import models  # noqa: F401
+    from app.db import Base
+
+    sql = Path(__file__).resolve().parents[1].joinpath('sql', '01_schema.sql').read_text(encoding='utf-8')
+    conn = sqlite3.connect(tmp_path / 'schema.db')
+    conn.executescript(sql)
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert len(Base.metadata.tables) == 23
+    assert set(Base.metadata.tables.keys()) <= tables
+    conn.close()
