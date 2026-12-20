@@ -46,3 +46,31 @@ def test_register_and_participation(full_app):
     assert p['registered'] is True
     assert p['status'] == 'active'
     assert nb.post(f'/api/contests/{cid}/register').status_code == 409  # 重复报名
+
+
+def test_list_teams_and_team_status(full_app):
+    app = full_app
+    admin = _login(app, 'admin', 'admin12345')
+    xiaosai = _contest(admin.get('/api/contests').json()['data'], '校赛')
+    cid = xiaosai['id']
+
+    teams = admin.get(f'/api/contests/{cid}/teams').json()['data']
+    assert len(teams) == 2
+    assert {t['name'] for t in teams} == {'A队', 'B队'}
+    a = next(t for t in teams if t['name'] == 'A队')
+    assert a['number'] == 1
+    assert any(m['username'] == 'player_A' and m['member_role'] == 'captain' for m in a['members'])
+
+    # 停用 A 队（team 级）→ 列表状态变为 banned
+    assert admin.patch(f'/api/contests/{cid}/teams/{a["id"]}/status', json={'status': 'banned'}).status_code == 200
+    teams2 = admin.get(f'/api/contests/{cid}/teams').json()['data']
+    assert next(t for t in teams2 if t['id'] == a['id'])['status'] == 'banned'
+    # 启用
+    assert admin.patch(f'/api/contests/{cid}/teams/{a["id"]}/status', json={'status': 'active'}).status_code == 200
+
+
+def test_list_teams_requires_manager(full_app):
+    app = full_app
+    pa = _login(app, 'player_A', 'player123')
+    xiaosai = _contest(pa.get('/api/contests').json()['data'], '校赛')
+    assert pa.get(f'/api/contests/{xiaosai["id"]}/teams').status_code == 403

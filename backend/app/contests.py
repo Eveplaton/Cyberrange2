@@ -346,6 +346,42 @@ def participant_status(contest_id: int, user_id: int, body: ParticipantStatus, r
         return {'code': 0, 'message': '已更新状态', 'data': {'status': body.status}}
 
 
+# ------------------------------------------------------------------ 队伍列表 / 状态（本场管理员）
+@router.get('/{contest_id}/teams')
+def list_teams(contest_id: int, request: Request, user: User = Depends(current_user)):
+    with request.app.state.sessions() as db:
+        require_competition_permission(db, contest_id, user.id, action='contest.teams.list')
+        teams = db.scalars(select(Team).where(Team.competition_id == contest_id).order_by(Team.id)).all()
+        data = []
+        for i, team in enumerate(teams, 1):
+            rows = db.execute(
+                select(TeamMember, User.username)
+                .join(User, User.id == TeamMember.user_id)
+                .where(TeamMember.team_id == team.id)
+                .order_by(TeamMember.joined_at, TeamMember.user_id)
+            ).all()
+            members = [{'user_id': tm.user_id, 'username': username, 'member_role': tm.member_role}
+                       for tm, username in rows]
+            data.append({'number': i, 'id': team.id, 'name': team.name,
+                         'status': team.status, 'members': members})
+        return {'code': 0, 'message': '获取成功', 'data': data}
+
+
+@router.patch('/{contest_id}/teams/{team_id}/status')
+def team_status(contest_id: int, team_id: int, body: ParticipantStatus, request: Request, user: User = Depends(current_user)):
+    with request.app.state.sessions() as db:
+        require_competition_permission(db, contest_id, user.id, action='contest.teams.status')
+        team = db.get(Team, team_id)
+        if team is None or team.competition_id != contest_id:
+            raise HTTPException(404, '队伍不存在')
+        before = team.status
+        team.status = body.status
+        write_audit(db, actor_id=user.id, action='contest.teams.status', result='success',
+                    target=f'team:{team_id}', before={'status': before}, after={'status': body.status})
+        db.commit()
+        return {'code': 0, 'message': '已更新状态', 'data': {'status': body.status}}
+
+
 # ------------------------------------------------------------------ 队伍 / 提交详情（跨队伍越权在此拦截）
 @router.get('/{contest_id}/teams/{team_id}')
 def team_detail(contest_id: int, team_id: int, request: Request, user: User = Depends(current_user)):
