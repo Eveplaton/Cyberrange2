@@ -62,8 +62,8 @@ def step2_register_team():
     check(r.json()['code'] == 0, '注册失败')
     client.post('/api/auth/register', json={'username': 'mem', 'password': 'mem12345'})
     cap = login(TestClient(app), 'cap', 'cap12345')
-    xinsheng = next(c for c in cap.get('/api/contests').json()['data'] if c['title'] == '新生赛')
-    cid = xinsheng['id']
+    xiaosai = next(c for c in cap.get('/api/contests').json()['data'] if c['title'] == '校赛')
+    cid = xiaosai['id']
     check(cap.post(f'/api/contests/{cid}/register').status_code == 200, '报名失败')
     team = cap.post(f'/api/contests/{cid}/teams', json={'name': '演示队'}).json()['data']
     code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['code']
