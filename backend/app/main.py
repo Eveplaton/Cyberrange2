@@ -22,6 +22,9 @@ def _validation_message(exc: RequestValidationError) -> str:
 
 
 def create_app() -> FastAPI:
+    if not settings.session_key or len(settings.session_key) < 32:
+        raise RuntimeError(
+            '未配置 SESSION_KEY：请设置环境变量 SESSION_KEY 为至少 32 字节的随机串（如 `openssl rand -hex 32`），且 seed 后不要更改')
     init_db()
     app = FastAPI(title='Cyber Range', docs_url='/docs', openapi_url='/openapi.json')
     app.state.session_key = settings.session_key
