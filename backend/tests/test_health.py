@@ -7,6 +7,9 @@ def test_health_ok(client):
     assert r.status_code == 200
     assert r.json()['data']['database'] == 'ok'
     assert r.json()['data']['status'] == 'ok'
+    # 基础靶标通道信息（赛事管理页展示用）
+    assert r.json()['data']['base_target_url'] == 'http://127.0.0.1:8080/'
+    assert r.json()['data']['docker_network'] == 'cyber-target-net'
 
 
 def test_404_envelope(seeded_app):

@@ -170,7 +170,10 @@ export default function ChallengePanel({ contestId, manager = false, onChanged }
                 {instance ? (
                   <Space direction="vertical" style={{ width: '100%' }}>
                     <Typography.Text>状态：<Tag color="green">{instance.status}</Tag></Typography.Text>
-                    <Typography.Text copyable className="mono">{instance.access_url}</Typography.Text>
+                    <Space>
+                      <Typography.Text copyable className="mono">{instance.access_url}</Typography.Text>
+                      <a href={instance.access_url} target="_blank" rel="noreferrer">打开</a>
+                    </Space>
                     <Space>
                       <Button icon={<ReloadOutlined />} onClick={resetInstance}>重置</Button>
                       <Button danger icon={<StopOutlined />} onClick={stopInstance}>停止</Button>

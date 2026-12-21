@@ -19,5 +19,7 @@ def health(request: Request):
     status = 'ok' if db_ok else 'degraded'
     body = {'code': 0 if db_ok else 503, 'message': status,
             'data': {'status': status, 'database': 'ok' if db_ok else 'down',
-                     'provider': settings.provider}}
+                     'provider': settings.provider,
+                     'base_target_url': f'http://{settings.target_host}:8080/',
+                     'docker_network': settings.docker_network}}
     return JSONResponse(status_code=200 if db_ok else 503, content=body)
