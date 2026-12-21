@@ -24,7 +24,7 @@ cyber-range-pro/
 │  ├─ app/            # config / db / models(23表) / security / deps / rbac / audit
 │  │                  # auth / users / roles / contests / challenges / scoring
 │  │                  # instances / announcements / writeups / health / seed / server
-│  ├─ tests/          # pytest（54 项）
+│  ├─ tests/          # pytest（84 项）
 │  ├─ requirements.txt
 │  └─ pytest.ini
 ├─ src/               # 前端源码（api / auth-context / App / pages / components）
@@ -94,11 +94,14 @@ python docs/demo_check.py          # 按 7 环节顺序走真实 HTTP 请求，�
 
 ```bash
 # 后端（仓库根目录）
-.venv/Scripts/python -m pytest backend/tests -q      # 54 passed（Windows）
+.venv/Scripts/python -m pytest backend/tests -q      # 84 passed（Windows）
 # 前端
 npm run build                                         # tsc --noEmit + vite build
 python docs/demo_check.py                             # 端到端 7/7
 ```
+
+> 「N 项测试」指后端 `backend/tests/` 下 pytest 收集到的测试用例（`test_*.py` 里每个 `test_*` 函数算 1 项），
+> 一次运行全部执行、全部通过；当前为 84 项。
 
 ## 已知限制
 
