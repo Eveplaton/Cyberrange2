@@ -16,4 +16,5 @@ services:
 
 networks:
   cyber-target-net:
+    name: cyber-target-net     # 固定网络名，便于 docker network inspect cyber-target-net
     driver: bridge
