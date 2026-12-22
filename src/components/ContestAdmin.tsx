@@ -1,21 +1,14 @@
-import { useEffect, useState } from 'react'
-import { App as AntApp, Button, Card, Popconfirm, Space, Tag, Typography } from 'antd'
+import { useState } from 'react'
+import { App as AntApp, Button, Card, Popconfirm, Space, Tag } from 'antd'
 import { api } from '../api'
 import type { ContestItem } from '../types'
 import ParticipantManager from './ParticipantManager'
-
-interface BaseTargetInfo { base_target_url: string; docker_network: string }
 
 const statusColor: Record<string, string> = { draft: 'default', running: 'green', paused: 'orange', ended: 'red' }
 
 export default function ContestAdmin({ contest }: { contest: ContestItem }) {
   const { message } = AntApp.useApp()
   const [c, setC] = useState<ContestItem>(contest)
-  const [baseTarget, setBaseTarget] = useState<BaseTargetInfo | null>(null)
-
-  useEffect(() => {
-    api<BaseTargetInfo>('/health').then((r) => setBaseTarget(r.data)).catch(() => {})
-  }, [])
 
   const patch = async (body: Record<string, unknown>) => {
     await api(`/api/contests/${c.id}`, { method: 'PATCH', body: JSON.stringify(body) })
@@ -59,13 +52,6 @@ export default function ContestAdmin({ contest }: { contest: ContestItem }) {
           <a href={`/api/contests/${c.id}/export/submissions`}><Button size="small">导出答题日志</Button></a>
           <a href={`/api/contests/${c.id}/export/writeups`}><Button size="small">导出WriteUp</Button></a>
         </Space>
-        {baseTarget && (
-          <div style={{ marginTop: 10 }}>
-            <Typography.Text type="secondary">基础靶标通道：</Typography.Text>
-            <a href={baseTarget.base_target_url} target="_blank" rel="noreferrer">{baseTarget.base_target_url}</a>
-            <Tag style={{ marginLeft: 8 }}>{baseTarget.docker_network}</Tag>
-          </div>
-        )}
       </Card>
       <ParticipantManager contestId={c.id} />
     </Space>
