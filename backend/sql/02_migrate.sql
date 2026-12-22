@@ -11,8 +11,9 @@ BEGIN TRANSACTION;
 -- 1) users：账号有效期（到期禁止新建会话/已有会话失效）
 ALTER TABLE users ADD COLUMN expires_at INTEGER;
 
--- 2) competitions：赛制、榜单冻结边界、超时扣分
+-- 2) competitions：赛制、队伍人数上限、榜单冻结边界、超时扣分
 ALTER TABLE competitions ADD COLUMN team_mode VARCHAR(16) NOT NULL DEFAULT 'team';
+ALTER TABLE competitions ADD COLUMN team_size INTEGER NOT NULL DEFAULT 3;
 ALTER TABLE competitions ADD COLUMN dark_mode_ledger_id INTEGER;
 ALTER TABLE competitions ADD COLUMN timeout_minutes INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE competitions ADD COLUMN timeout_rate FLOAT NOT NULL DEFAULT 0.5;

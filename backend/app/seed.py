@@ -130,6 +130,7 @@ def seed() -> None:
             db.flush()
         xiaosai.status = 'running'
         xiaosai.team_mode = 'team'
+        xiaosai.team_size = 3
         xiaosai.start_at = now - 3600
         xiaosai.end_at = now + 86400 * 7
         db.flush()

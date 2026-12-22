@@ -33,7 +33,7 @@ def test_create_team_invite_join(full_app):
     cap3.post(f'/api/contests/{cid}/register')
     assert cap3.post(f'/api/contests/{cid}/teams', json={'name': '超级队'}).json()['code'] == 1001
 
-    code = cap.post(f'/api/contests/{cid}/teams/{tid}/invites').json()['data']['code']
+    code = cap.post(f'/api/contests/{cid}/teams/{tid}/invites').json()['data']['codes'][0]['code']
 
     mem = _login(app, 'mem', 'pass12345')
     assert mem.post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200
@@ -49,7 +49,7 @@ def test_join_reused_code_409(full_app):
     cid = xinsheng['id']
     cap.post(f'/api/contests/{cid}/register')
     tid = cap.post(f'/api/contests/{cid}/teams', json={'name': '复用队'}).json()['data']['id']
-    code = cap.post(f'/api/contests/{cid}/teams/{tid}/invites').json()['data']['code']
+    code = cap.post(f'/api/contests/{cid}/teams/{tid}/invites').json()['data']['codes'][0]['code']
 
     assert _login(app, 'm1', 'pass12345').post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200
     # 码已被 m1 使用，m2 再用 → 409
@@ -101,7 +101,7 @@ def test_leave_member_then_captain_solo(full_app):
     cid = _contest(cap.get('/api/contests').json()['data'], '校赛')['id']
     cap.post(f'/api/contests/{cid}/register')
     team = cap.post(f'/api/contests/{cid}/teams', json={'name': '退队测试队'}).json()['data']
-    code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['code']
+    code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['codes'][0]['code']
     mem = _login(app, 'memL', 'pass12345')
     assert mem.post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200
 
@@ -122,7 +122,7 @@ def test_captain_leave_dissolves_multi_team(full_app):
     cid = _contest(cap.get('/api/contests').json()['data'], '校赛')['id']
     cap.post(f'/api/contests/{cid}/register')
     team = cap.post(f'/api/contests/{cid}/teams', json={'name': '解散测试队'}).json()['data']
-    code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['code']
+    code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['codes'][0]['code']
     mem = _login(app, 'memD', 'pass12345')
     assert mem.post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200
 
@@ -153,3 +153,46 @@ def test_unique_team_member_per_competition(full_app):
         with pytest.raises(IntegrityError):
             db.commit()
         db.rollback()
+
+
+def test_batch_invites_unique_and_capacity(full_app):
+    """队伍 n 人：队长一次生成 n-1 个唯一邀请码；满员后不能再生成/加入。"""
+    app = full_app
+    for name in ('capB', 'mB1', 'mB2', 'mB3'):
+        TestClient(app).post('/api/auth/register', json={'username': name, 'password': 'pass12345'})
+    cap = _login(app, 'capB', 'pass12345')
+    cid = _contest(cap.get('/api/contests').json()['data'], '校赛')['id']
+    cap.post(f'/api/contests/{cid}/register')
+    team = cap.post(f'/api/contests/{cid}/teams', json={'name': '批量邀请队'}).json()['data']
+    tid = team['id']
+
+    r = cap.post(f'/api/contests/{cid}/teams/{tid}/invites')
+    assert r.status_code == 200, r.text
+    data = r.json()['data']
+    codes = [x['code'] for x in data['codes']]
+    assert data['team_size'] == 3 and data['member_count'] == 1
+    assert len(codes) == 2 and len(set(codes)) == 2
+
+    from app.db import SessionLocal
+    from app.models import TeamInvite, utcnow
+    with SessionLocal() as db:
+        rows = db.scalars(select(TeamInvite).where(TeamInvite.team_id == tid)).all()
+        assert sorted(x.code for x in rows) == sorted(codes)
+
+    # 一人用第一个码加入后剩 1 个名额：重新生成 → 只生成 1 个新码，旧的未使用码作废
+    assert _login(app, 'mB1', 'pass12345').post(f'/api/contests/{cid}/join', json={'code': codes[0]}).status_code == 200
+    r2 = cap.post(f'/api/contests/{cid}/teams/{tid}/invites').json()['data']
+    new_codes = [x['code'] for x in r2['codes']]
+    assert len(new_codes) == 1 and new_codes[0] != codes[0]
+    assert _login(app, 'mB2', 'pass12345').post(f'/api/contests/{cid}/join', json={'code': codes[1]}).status_code == 404
+
+    # 用新码加入第 3 人，队伍满员；此时不能再生成邀请码
+    assert _login(app, 'mB2', 'pass12345').post(f'/api/contests/{cid}/join', json={'code': new_codes[0]}).status_code == 200
+    assert cap.post(f'/api/contests/{cid}/teams/{tid}/invites').status_code == 409
+
+    # 满员后即便有未使用的有效邀请码也不能再加入（容量校验）
+    with SessionLocal() as db:
+        db.add(TeamInvite(team_id=tid, code='fullteamcode', expires_at=utcnow() + 86400))
+        db.commit()
+    r3 = _login(app, 'mB3', 'pass12345').post(f'/api/contests/{cid}/join', json={'code': 'fullteamcode'})
+    assert r3.status_code == 409

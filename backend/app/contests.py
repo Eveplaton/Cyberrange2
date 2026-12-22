@@ -53,6 +53,7 @@ def _contest_view(db, c: Competition, user_id: int) -> dict:
     return {
         'id': c.id, 'title': c.title, 'status': c.status,
         'team_mode': c.team_mode,
+        'team_size': c.team_size,
         'start_at': c.start_at, 'end_at': c.end_at,
         'is_dark_mode': c.is_dark_mode,
         'timeout_minutes': c.timeout_minutes,
@@ -100,7 +101,7 @@ def create_contest(body: ContestCreate, request: Request, user: User = Depends(c
     with request.app.state.sessions() as db:
         require_permission(db, user.id, CONTEST_MANAGE, action='contest.create')
         c = Competition(title=body.title.strip(), status='draft', team_mode=body.team_mode,
-                        start_at=body.start_at, end_at=body.end_at)
+                        team_size=body.team_size, start_at=body.start_at, end_at=body.end_at)
         db.add(c)
         db.flush()
         ensure_competition_permission(db, c)
@@ -258,13 +259,30 @@ def create_invite(contest_id: int, team_id: int, request: Request, user: User = 
         member = db.get(TeamMember, (team_id, user.id))
         if member is None or member.member_role != 'captain':
             raise HTTPException(403, '只有队长能生成邀请码')
-        code = secrets.token_urlsafe(8)
-        invite = TeamInvite(team_id=team_id, code=code, expires_at=utcnow() + 86400)
-        db.add(invite)
+        team_size = max(2, c.team_size if c is not None else 3)
+        member_count = db.scalar(select(func.count()).select_from(TeamMember).where(TeamMember.team_id == team_id)) or 0
+        need = max(0, team_size - member_count)  # 队伍 n 人：队长 1 人时一次生成 n-1 个邀请码
+        if need == 0:
+            raise HTTPException(409, '队伍人数已满，无需邀请码')
+        # 重新生成时作废本队尚未使用的旧邀请码，确保可用邀请码不超过剩余名额
+        db.execute(delete(TeamInvite).where(TeamInvite.team_id == team_id, TeamInvite.used_by.is_(None)))
+        expires_at = utcnow() + 86400
+        codes: list[str] = []
+        for _ in range(need):
+            for _try in range(10):
+                code = secrets.token_urlsafe(8)
+                if code not in codes and db.scalar(select(TeamInvite.id).where(TeamInvite.code == code)) is None:
+                    break
+            else:
+                raise HTTPException(500, '邀请码生成失败，请重试')
+            db.add(TeamInvite(team_id=team_id, code=code, expires_at=expires_at))
+            codes.append(code)
         write_audit(db, actor_id=user.id, action='team.invite', result='success',
-                    target=f'team:{team_id}', after={'code': code})
+                    target=f'team:{team_id}', after={'count': len(codes)})
         db.commit()
-        return {'code': 0, 'message': '邀请码已生成', 'data': {'code': code, 'expires_at': invite.expires_at}}
+        return {'code': 0, 'message': f'已生成 {len(codes)} 个邀请码',
+                'data': {'codes': [{'code': x, 'expires_at': expires_at} for x in codes],
+                         'team_size': team_size, 'member_count': member_count}}
 
 
 @router.post('/{contest_id}/join')
@@ -289,6 +307,10 @@ def join_by_code(contest_id: int, body: JoinByCode, request: Request, user: User
             raise HTTPException(409, '本场赛事的管理人员不能参赛')
         if _team_of_user(db, contest_id, user.id) is not None:
             raise HTTPException(409, '你已在本场赛事中有队伍')
+        team_size = max(2, c.team_size)
+        member_count = db.scalar(select(func.count()).select_from(TeamMember).where(TeamMember.team_id == team.id)) or 0
+        if member_count >= team_size:
+            raise HTTPException(409, '队伍人数已满')
         db.add(TeamMember(team_id=team.id, user_id=user.id, competition_id=contest_id, member_role='member', joined_at=utcnow()))
         invite.used_by = user.id
         invite.used_at = utcnow()

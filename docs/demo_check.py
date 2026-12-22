@@ -66,7 +66,9 @@ def step2_register_team():
     cid = xiaosai['id']
     check(cap.post(f'/api/contests/{cid}/register').status_code == 200, '报名失败')
     team = cap.post(f'/api/contests/{cid}/teams', json={'name': '演示队'}).json()['data']
-    code = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']['code']
+    invite = cap.post(f'/api/contests/{cid}/teams/{team["id"]}/invites').json()['data']
+    check(len(invite['codes']) == 2 and len({x['code'] for x in invite['codes']}) == 2, '邀请码应一次生成 n-1 个且唯一')
+    code = invite['codes'][0]['code']
     mem = login(TestClient(app), 'mem', 'mem12345')
     check(mem.post(f'/api/contests/{cid}/join', json={'code': code}).status_code == 200, '邀请码加入失败')
 

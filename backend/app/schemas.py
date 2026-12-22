@@ -52,6 +52,7 @@ class ContestCreate(BaseModel):
     start_at: int | None = None
     end_at: int | None = None
     team_mode: Literal['solo', 'team'] = 'team'
+    team_size: int = Field(default=3, ge=2, le=20)
 
 
 class ContestUpdate(BaseModel):
@@ -59,6 +60,7 @@ class ContestUpdate(BaseModel):
     start_at: int | None = None
     end_at: int | None = None
     team_mode: Literal['solo', 'team'] | None = None
+    team_size: int | None = Field(default=None, ge=2, le=20)
     status: Literal['draft', 'running', 'paused', 'ended'] | None = None
     is_dark_mode: int | None = None
     dark_mode_time: int | None = None

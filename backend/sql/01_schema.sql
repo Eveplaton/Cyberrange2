@@ -10,6 +10,7 @@ CREATE TABLE competitions (
 	end_at INTEGER, 
 	status VARCHAR(16) NOT NULL, 
 	team_mode VARCHAR(16) NOT NULL, 
+	team_size INTEGER NOT NULL, 
 	paused_start INTEGER, 
 	paused_end INTEGER, 
 	is_dark_mode INTEGER NOT NULL, 

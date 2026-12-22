@@ -76,6 +76,7 @@ class Competition(Base):
     end_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default='draft')
     team_mode: Mapped[str] = mapped_column(String(16), default='team')  # 扩展字段：solo 单人赛 | team 多人赛
+    team_size: Mapped[int] = mapped_column(Integer, default=3)  # 扩展字段：多人赛队伍人数上限（邀请码一次生成 n-1 个）
     paused_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
     paused_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_dark_mode: Mapped[int] = mapped_column(Integer, default=0)

@@ -44,6 +44,8 @@ def _migrate(engine) -> None:
                 conn.execute(text('ALTER TABLE competitions ADD COLUMN timeout_minutes INTEGER NOT NULL DEFAULT 0'))
             if 'timeout_rate' not in existing:
                 conn.execute(text('ALTER TABLE competitions ADD COLUMN timeout_rate FLOAT NOT NULL DEFAULT 0.5'))
+            if 'team_size' not in existing:
+                conn.execute(text('ALTER TABLE competitions ADD COLUMN team_size INTEGER NOT NULL DEFAULT 3'))
 
 
 def init_db() -> None:

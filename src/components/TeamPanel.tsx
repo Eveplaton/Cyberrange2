@@ -5,14 +5,15 @@ import { api } from '../api'
 import { useAuth } from '../auth-context'
 import type { ParticipationInfo, TeamDetail } from '../types'
 
-interface InviteInfo { code: string; expires_at: number }
+interface InviteCode { code: string; expires_at: number }
+interface InviteResult { codes: InviteCode[]; team_size: number; member_count: number }
 
-export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: { contestId: number; teamMode?: string; onChanged?: () => void }) {
+export default function TeamPanel({ contestId, teamMode = 'team', teamSize = 3, onChanged }: { contestId: number; teamMode?: string; teamSize?: number; onChanged?: () => void }) {
   const { message } = AntApp.useApp()
   const { user } = useAuth()
   const [part, setPart] = useState<ParticipationInfo | null>(null)
   const [team, setTeam] = useState<TeamDetail | null>(null)
-  const [invite, setInvite] = useState<InviteInfo | null>(null)
+  const [invites, setInvites] = useState<InviteCode[]>([])
   const [teamName, setTeamName] = useState('')
   const [joinCode, setJoinCode] = useState('')
 
@@ -44,8 +45,9 @@ export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: {
 
   const genInvite = async () => {
     if (!team) return
-    const r = await api<InviteInfo>(`/api/contests/${contestId}/teams/${team.id}/invites`, { method: 'POST' })
-    setInvite(r.data)
+    const r = await api<InviteResult>(`/api/contests/${contestId}/teams/${team.id}/invites`, { method: 'POST' })
+    setInvites(r.data.codes)
+    message.success(r.message)
   }
 
   const join = async () => {
@@ -63,6 +65,8 @@ export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: {
   }
 
   const isCaptain = !!user && !!team?.members.some((m) => m.user_id === user.id && m.member_role === 'captain')
+  const memberCount = team?.members.length ?? 0
+  const remaining = Math.max(0, teamSize - memberCount)
 
   if (!part) return null
 
@@ -85,7 +89,7 @@ export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: {
   }
 
   return (
-    <Card title={teamMode === 'solo' ? '我的参赛' : `我的队伍 · ${team?.name ?? ''}`} size="small">
+    <Card title={teamMode === 'solo' ? '我的参赛' : `我的队伍 · ${team?.name ?? ''}（${memberCount}/${teamSize} 人）`} size="small">
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         {part.status === 'banned' && <Tag color="red">本场已停用</Tag>}
         {teamMode === 'solo' && <Typography.Text type="secondary" style={{ fontSize: 12 }}>本场为单人赛，无需组队</Typography.Text>}
@@ -107,12 +111,16 @@ export default function TeamPanel({ contestId, teamMode = 'team', onChanged }: {
               <Button onClick={createTeam}>建队/改名</Button>
             </Space.Compact>
             <Space direction="vertical" size={4} style={{ width: '100%' }}>
-              <Button onClick={genInvite}>生成邀请码</Button>
-              {invite && (
+              <Button onClick={genInvite} disabled={remaining === 0}>
+                生成邀请码（{remaining > 0 ? `${remaining} 个` : '队伍已满'}）
+              </Button>
+              {invites.length > 0 && (
                 <>
-                  <Typography.Text copyable className="mono">{invite.code}</Typography.Text>
+                  {invites.map((iv) => (
+                    <Typography.Text key={iv.code} copyable className="mono">{iv.code}</Typography.Text>
+                  ))}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    有效期至 {dayjs(invite.expires_at * 1000).format('YYYY-MM-DD HH:mm')}，仅供一人使用，用后失效
+                    有效期至 {dayjs(invites[0].expires_at * 1000).format('YYYY-MM-DD HH:mm')}，每个邀请码仅供一人使用，用后失效
                   </Typography.Text>
                 </>
               )}

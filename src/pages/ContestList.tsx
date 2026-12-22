@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { App as AntApp, Button, Card, Col, DatePicker, Form, Input, Modal, Popconfirm, Row, Select, Space, Tag, Typography } from 'antd'
+import { App as AntApp, Button, Card, Col, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { api } from '../api'
 import { hasPerm, useAuth } from '../auth-context'
@@ -14,11 +14,12 @@ export default function ContestList() {
   const [modal, setModal] = useState(false)
   const [creating, setCreating] = useState(false)
   const [form] = Form.useForm()
+  const teamMode = Form.useWatch('team_mode', form)
 
   const load = () => api<ContestItem[]>('/api/contests').then((r) => setList(r.data)).catch(() => {})
   useEffect(() => { load() }, [])
 
-  const create = async (values: { title: string; range?: [dayjs.Dayjs, dayjs.Dayjs]; team_mode: string }) => {
+  const create = async (values: { title: string; range?: [dayjs.Dayjs, dayjs.Dayjs]; team_mode: string; team_size?: number }) => {
     setCreating(true)
     try {
       await api('/api/contests', {
@@ -28,6 +29,7 @@ export default function ContestList() {
           start_at: values.range ? Math.floor(values.range[0].valueOf() / 1000) : null,
           end_at: values.range ? Math.floor(values.range[1].valueOf() / 1000) : null,
           team_mode: values.team_mode,
+          team_size: values.team_size ?? 3,
         }),
       })
       message.success('创建成功')
@@ -104,6 +106,12 @@ export default function ContestList() {
               { value: 'team', label: '多人赛（可邀请组队）' },
             ]} />
           </Form.Item>
+          {teamMode !== 'solo' && (
+            <Form.Item name="team_size" label="队伍人数上限（n）" initialValue={3}
+              extra="队长点击生成邀请码时，一次生成 n-1 个唯一邀请码">
+              <InputNumber min={2} max={20} style={{ width: '100%' }} />
+            </Form.Item>
+          )}
           <Form.Item name="range" label="起止时间（可选）">
             <DatePicker.RangePicker showTime style={{ width: '100%' }} />
           </Form.Item>
