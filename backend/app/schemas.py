@@ -93,6 +93,9 @@ class ChallengeCreate(BaseModel):
     is_dynamic: int = 0
     static_flag: str | None = None
     flag_check_mode: str = 'EXACT'
+    docker_image: str | None = None
+    flag_env_name: str | None = 'FLAG'
+    container_port: int | None = Field(default=None, ge=1, le=65535)
 
 
 class ChallengeUpdate(BaseModel):

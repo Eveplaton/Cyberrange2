@@ -12,6 +12,8 @@ from app.deps import current_user
 from app.models import (
     Challenge,
     ChallengeAttachment,
+    ChallengeImage,
+    ChallengeImagePort,
     CheatLog,
     Competition,
     Instance,
@@ -107,8 +109,18 @@ def create_challenge(contest_id: int, body: ChallengeCreate, request: Request, u
             flag_check_mode=body.flag_check_mode, is_published=0)
         db.add(c)
         db.flush()
+        if body.is_dynamic:
+            # 动态题：同时建立镜像模板与端口模板，供启动实例时生成容器/端口映射
+            img = ChallengeImage(
+                challenge_id=c.id,
+                docker_image=(body.docker_image or 'cyberrange/web-signin:latest').strip(),
+                flag_env_name=(body.flag_env_name or 'FLAG').strip(),
+            )
+            db.add(img)
+            db.flush()
+            db.add(ChallengeImagePort(image_id=img.id, container_port=body.container_port or 80, protocol='tcp'))
         write_audit(db, actor_id=user.id, action='challenge.create', result='success',
-                    target=f'challenge:{c.id}', after={'title': c.title})
+                    target=f'challenge:{c.id}', after={'title': c.title, 'is_dynamic': body.is_dynamic})
         db.commit()
         return {'code': 0, 'message': '创建成功', 'data': {'id': c.id, 'title': c.title}}
 

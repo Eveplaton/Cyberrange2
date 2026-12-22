@@ -18,6 +18,7 @@ export default function Contest() {
   const [chModal, setChModal] = useState(false)
   const [annForm] = Form.useForm()
   const [chForm] = Form.useForm()
+  const isDynamic = Form.useWatch('is_dynamic', chForm)
 
   const loadContest = () => api<ContestItem>(`/api/contests/${cid}`).then((r) => setContest(r.data)).catch(() => {})
   const loadAnn = () => api<AnnouncementItem[]>(`/api/contests/${cid}/announcements`).then((r) => setAnnouncements(r.data)).catch(() => {})
@@ -29,7 +30,9 @@ export default function Contest() {
   }
 
   const createChallenge = async (values: Record<string, unknown>) => {
-    await api(`/api/contests/${cid}/challenges`, { method: 'POST', body: JSON.stringify({ ...values, is_dynamic: 0 }) })
+    const payload: Record<string, unknown> = { ...values, is_dynamic: values.is_dynamic ? 1 : 0 }
+    if (payload.is_dynamic === 1) delete payload.static_flag
+    await api(`/api/contests/${cid}/challenges`, { method: 'POST', body: JSON.stringify(payload) })
     message.success('题目已创建（草稿）'); setChModal(false); chForm.resetFields()
   }
 
@@ -99,9 +102,18 @@ export default function Contest() {
         </Form>
       </Modal>
 
-      <Modal open={chModal} title="新建题目（静态）" onCancel={() => setChModal(false)} onOk={() => chForm.submit()} okText="创建" width={560}>
-        <Form form={chForm} layout="vertical" onFinish={createChallenge} initialValues={{ category: 'web', difficulty: 'easy', low_rate: 0.1, flag_check_mode: 'EXACT' }}>
+      <Modal open={chModal} title="新建题目" onCancel={() => setChModal(false)} onOk={() => chForm.submit()} okText="创建" width={560}>
+        <Form form={chForm} layout="vertical" onFinish={createChallenge} initialValues={{
+          category: 'web', difficulty: 'easy', low_rate: 0.1, flag_check_mode: 'EXACT',
+          is_dynamic: 0, docker_image: 'cyberrange/web-signin:latest', flag_env_name: 'FLAG', container_port: 80,
+        }}>
           <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}><Input /></Form.Item>
+          <Form.Item name="is_dynamic" label="题目类型">
+            <Select options={[
+              { value: 0, label: '静态题（固定 Flag）' },
+              { value: 1, label: '动态题（每队独立实例与 Flag）' },
+            ]} />
+          </Form.Item>
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item name="category" label="分类" style={{ width: 160 }}>
               <Select options={[
@@ -125,9 +137,25 @@ export default function Contest() {
               <InputNumber min={0} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item name="static_flag" label="Flag" rules={[{ required: true, message: '请输入 flag' }]}>
-            <Input className="mono" placeholder="flag{...}" />
-          </Form.Item>
+          {isDynamic === 1 ? (
+            <>
+              <Form.Item name="docker_image" label="镜像（docker image:tag）" rules={[{ required: true, message: '请输入镜像' }]}>
+                <Input className="mono" placeholder="cyberrange/web-signin:latest" />
+              </Form.Item>
+              <Space size={12} style={{ display: 'flex' }}>
+                <Form.Item name="flag_env_name" label="Flag 环境变量" style={{ width: 220 }}>
+                  <Input className="mono" placeholder="FLAG" />
+                </Form.Item>
+                <Form.Item name="container_port" label="容器端口" style={{ width: 160 }}>
+                  <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+                </Form.Item>
+              </Space>
+            </>
+          ) : (
+            <Form.Item name="static_flag" label="Flag" rules={[{ required: true, message: '请输入 flag' }]}>
+              <Input className="mono" placeholder="flag{...}" />
+            </Form.Item>
+          )}
           <Form.Item name="description" label="题目描述"><Input.TextArea rows={3} /></Form.Item>
         </Form>
       </Modal>

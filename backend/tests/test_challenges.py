@@ -73,6 +73,40 @@ def test_scoreboard_ranking(full_app):
     assert sb[0]['total_score'] > 0
 
 
+def test_create_dynamic_challenge_and_submit(full_app):
+    app = full_app
+    admin = _login(app, 'admin', 'admin12345')
+    cid = _contest(admin.get('/api/contests').json()['data'], '校赛')['id']
+    r = admin.post(f'/api/contests/{cid}/challenges', json={
+        'title': '新动态题', 'category': 'web', 'difficulty': 'medium',
+        'description': 'dyn', 'initial_score': 900, 'decay_step': 30,
+        'is_dynamic': 1, 'docker_image': 'ubuntu:22.04', 'flag_env_name': 'FLAG', 'container_port': 8080,
+    })
+    assert r.status_code == 200, r.text
+    ch_id = r.json()['data']['id']
+
+    from sqlalchemy import select
+    from app.db import SessionLocal
+    from app.models import Challenge, ChallengeImage, ChallengeImagePort
+    with SessionLocal() as db:
+        c = db.get(Challenge, ch_id)
+        assert c.is_dynamic == 1 and c.static_flag is None
+        img = db.scalar(select(ChallengeImage).where(ChallengeImage.challenge_id == ch_id))
+        assert img is not None and img.docker_image == 'ubuntu:22.04' and img.flag_env_name == 'FLAG'
+        port = db.scalar(select(ChallengeImagePort).where(ChallengeImagePort.image_id == img.id))
+        assert port is not None and port.container_port == 8080
+
+    # 发布后选手可启动实例并提交正确 flag
+    assert admin.patch(f'/api/contests/{cid}/challenges/{ch_id}', json={'is_published': 1}).status_code == 200
+    pa = _login(app, 'player_A', 'player123')
+    inst = pa.post(f'/api/contests/{cid}/challenges/{ch_id}/instances')
+    assert inst.status_code == 200, inst.text
+    data = inst.json()['data']
+    assert data['status'] == 'running' and data['access_url']
+    r2 = pa.post(f'/api/contests/{cid}/challenges/{ch_id}/submit', json={'flag': data['dynamic_flag']})
+    assert r2.json()['data']['verdict'] == 'correct'
+
+
 def test_scoreboard_freeze(full_app):
     app = full_app
     admin = _login(app, 'admin', 'admin12345')
