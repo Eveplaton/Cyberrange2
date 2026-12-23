@@ -19,7 +19,7 @@
 ## 目录结构
 
 ```
-Cyberrange/
+Cyberrange2/
 ├─ backend/
 │  ├─ app/            # config / db / models(23表) / security / deps / rbac / audit
 │  │                  # auth / users / roles / contests / challenges / scoring
