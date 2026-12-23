@@ -1,4 +1,4 @@
-# 网络靶场 · cyber-range-pro
+# 网络靶场 · Cyberrange2
 
 一个能具备完整做题闭环与组队功能的 CTF 平台。数据模型对齐 `cyber_range_simple_oracle_v5.sql`（23 张表，转 SQLite），23 张表全部接入真实业务。
 
@@ -19,7 +19,7 @@
 ## 目录结构
 
 ```
-cyber-range-pro/
+Cyberrange/
 ├─ backend/
 │  ├─ app/            # config / db / models(23表) / security / deps / rbac / audit
 │  │                  # auth / users / roles / contests / challenges / scoring
